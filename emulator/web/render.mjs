@@ -10,6 +10,11 @@ const sim = await (await import(pathToFileURL(resolve(js)))).default();
 sim._sim_boot();
 sim._sim_step(2500);
 for (const k of keys) {
+  if (k === 'menu_hold') {
+    if (!sim._sim_key_hold(names.indexOf('menu'))) throw new Error(`key '${k}' was not taken`);
+    sim._sim_step(150);
+    continue;
+  }
   if (!sim._sim_key(names.indexOf(k))) throw new Error(`key '${k}' was not taken`);
   sim._sim_step(150);
 }

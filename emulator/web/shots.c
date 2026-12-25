@@ -8,7 +8,8 @@
 #include "ui.h"
 #include "auto_off.h"
 
-void sim_boot(void); void sim_step(int); int sim_key(int); void sim_signal(int);
+void sim_boot(void); void sim_step(int); int sim_key(int); int sim_key_hold(int);
+int sim_mode(void); int sim_settings_depth(void); void sim_signal(int);
 void sim_text_dump(FILE *f);
 void sim_power_held(int); int sim_is_off(void); const unsigned char *sim_frame(void);
 void sim_set_theme(int); void sim_set_usb(int); void sim_advance_time(int);
@@ -55,6 +56,12 @@ int main(int argc, char **argv)
             continue;
         }
         if (is_option(argv[a])) continue;
+        if (!strcmp(argv[a], "menu_hold")) {
+            if (!sim_key_hold(BTN_MENU)) { fprintf(stderr, "key '%s' was not taken\n", argv[a]); return 1; }
+            if (!strcmp(argv[1], "texts") && a == argc - 1) { sim_step(50); break; }
+            sim_step(150);
+            continue;
+        }
         if (argv[a][0] >= '0' && argv[a][0] <= '9') { sim_step(atoi(argv[a])); continue; }
         int id = 0;
         for (int i = 1; i <= BTN_POWER; i++) if (!strcmp(argv[a], names[i])) id = i;
@@ -81,6 +88,6 @@ int main(int argc, char **argv)
     fprintf(f, "P6\n320 240\n255\n");
     for (int i = 0; i < 320 * 240; i++) fwrite(p + i * 4, 1, 3, f);
     fclose(f);
-    printf("off=%d\n", sim_is_off());
+    printf("off=%d mode=%d depth=%d\n", sim_is_off(), sim_mode(), sim_settings_depth());
     return 0;
 }

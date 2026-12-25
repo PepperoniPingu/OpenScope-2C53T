@@ -67,6 +67,15 @@ EXPORT int sim_key(int id)
     if (off || id <= BTN_NONE || id > BTN_POWER) return 0;
     return input_inject_button((button_id_t)id);
 }
+/* Model the scanner's hold event after the same 700ms interval. */
+EXPORT int sim_key_hold(int id)
+{
+    if (off || id <= BTN_NONE || id > BTN_POWER) return 0;
+    sim_step(BUTTON_HOLD_MS);
+    return input_inject_button((button_id_t)(id | BUTTON_EVENT_HOLD));
+}
+EXPORT int sim_mode(void) { return (int)current_mode; }
+EXPORT int sim_settings_depth(void) { return (int)settings_depth; }
 /* POWER is also read as a level while its countdown runs. */
 EXPORT void sim_power_held(int held)
 {

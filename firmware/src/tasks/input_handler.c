@@ -765,7 +765,7 @@ void input_auto_off_service(QueueHandle_t dq)
  * Main button dispatcher
  * ═══════════════════════════════════════════════════════════════════ */
 
-uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
+static uint8_t input_handle_button_impl(button_id_t button, QueueHandle_t dq, bool hold)
 {
     scope_state_t *ss = scope_state_get();
     uint8_t cmd = DCMD_REDRAW_ALL;
@@ -819,28 +819,39 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
 
     case BTN_MENU:
         meter_autoselect_cancel();
-        if (current_mode == MODE_SETTINGS && settings_depth > 0) {
+        if (!hold && current_mode == MODE_SETTINGS && settings_depth > 0) {
             settings_depth = 0;
             settings_sub_selected = 0;
+        } else if (hold) {
+            if (current_mode != MODE_SETTINGS) {
+                if (current_mode == MODE_OSCILLOSCOPE)
+                    scope_menu_reset();         /* come back to the main bar */
+                scope_bars_hide();
+                current_mode = MODE_SETTINGS;
+                settings_selected = 0;
+                settings_depth = 0;
+                GPIOC->clr = (1U << 11);  /* PC11 LOW — meter disable */
+            } else {
+                settings_depth = 0;
+                settings_sub_selected = 0;
+            }
+        } else if (current_mode == MODE_SETTINGS) {
+            scope_bars_hide();
+            current_mode = MODE_OSCILLOSCOPE;
+            fpga_enter_scope_mode();
         } else {
             if (current_mode == MODE_OSCILLOSCOPE)
                 scope_menu_reset();         /* come back to the main bar */
             scope_bars_hide();
-            current_mode = (device_mode_t)((current_mode + 1) % MODE_COUNT);
-            if (current_mode == MODE_SETTINGS) {
-                settings_selected = 0;
-                settings_depth = 0;
-            }
+            current_mode = (device_mode_t)((current_mode + 1) % MODE_SETTINGS);
             /* Tell the FPGA which mode we're entering.
              * Each mode needs different FPGA commands and analog MUX config. */
             if (current_mode == MODE_MULTIMETER) {
                 fpga_request_meter_mode(meter_submode);   /* background: no frozen buttons */
             } else if (current_mode == MODE_SIGNAL_GEN) {
                 fpga_enter_siggen_mode();
-            } else if (current_mode == MODE_OSCILLOSCOPE) {
-                fpga_enter_scope_mode();
             } else {
-                GPIOC->clr = (1U << 11);  /* PC11 LOW — meter disable */
+                fpga_enter_scope_mode();
             }
         }
         /* Leaving a mode, or backing out of the settings menu, is a deliberate
@@ -1476,4 +1487,14 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
     }
 
     return cmd;
+}
+
+uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
+{
+    return input_handle_button_impl(button, dq, false);
+}
+
+uint8_t input_handle_button_hold(button_id_t button, QueueHandle_t dq)
+{
+    return input_handle_button_impl(button, dq, true);
 }

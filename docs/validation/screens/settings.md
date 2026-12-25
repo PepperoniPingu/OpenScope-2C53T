@@ -13,7 +13,7 @@ predicted defects ([findings.md](../findings.md)).
 
 | ID | Do | Expect | Result | Note |
 |---|---|---|---|---|
-| SE-01 | From Meter, MENU twice (Siggen, then Settings) | A list titled "Settings", nothing clipped (**F25**) | | |
+| SE-01 | From Meter, hold MENU for about 700 ms | A list titled "Settings", nothing clipped (**F25**) | | |
 | SE-02 | DOWN to the end | The list scrolls and shows there's more below; every item is reachable | | |
 | SE-03 | OK on each of: Sound and Light, Auto Shutdown, FPGA SPI Scanner, Factory Reset | Each does something, or says it isn't available (**F41**) | | |
 | SE-04 | Display Mode: OK, then LEFT, then RIGHT | Theme changes each time; the **whole** screen, status bar included, repaints in the new theme (**F30**) | | |

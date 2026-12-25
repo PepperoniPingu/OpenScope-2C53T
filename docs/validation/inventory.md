@@ -34,10 +34,11 @@ the FPGA scanner is compiled out.
 
 | Button | Everywhere |
 |---|---|
-| MENU | Next mode: **Scope → Meter → SigGen → Settings → Scope**. Inside a Settings sub-menu it goes back to the top level first. Saves pending settings. |
+| MENU (short) | Next operating mode: **Scope → Meter → SigGen → Scope**. From Settings it goes to Scope; from a Settings sub-menu it returns to the top level first. Saves pending settings. |
+| MENU (hold) | Opens the top-level **Settings** list without cycling; from a sub-menu it returns to the top level first. |
 | POWER (hold) | "Hold to power off" with a 3-2-1 countdown; release to cancel; "Goodbye!" then off. |
 | MENU + POWER | Reboots into the factory IAP drive, for firmware updates. Not in the manual. |
-| UP/DOWN/LEFT/RIGHT (hold) | Auto-repeat after 500 ms, every 150 ms. No other button has a hold action. |
+| UP/DOWN/LEFT/RIGHT (hold) | Auto-repeat after 500 ms, every 150 ms. MENU has the separate Settings hold action above. |
 
 The status bar shows `SCOPE` / `METER` / `SIGGEN` / `SETUP`, battery %, `CHG` while charging,
 and a flashing `LOW` below 3.3 V.

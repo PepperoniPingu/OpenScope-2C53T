@@ -8,6 +8,7 @@ started from). If the
 browser build exists, its pixels must match the PC build's.
 """
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -118,10 +119,41 @@ def check(screen, tmp):
     return sid, a, bad
 
 
+def check_menu(tmp):
+    cases = [
+        (("menu",), 1, 0, "short MENU enters Meter"),
+        (("menu", "menu", "menu"), 0, 0, "short MENU skips Settings"),
+        (("menu_hold",), 3, 0, "held MENU opens Settings"),
+        (("menu", "menu_hold"), 3, 0, "hold does not also short-cycle"),
+        (("menu_hold", "menu"), 0, 0, "short MENU leaves Settings for Scope"),
+        (("menu_hold", "ok"), 3, 1, "OK enters a Settings sub-menu"),
+        (("menu_hold", "ok", "menu_hold"), 3, 0, "held MENU returns to top-level Settings"),
+    ]
+    failed = 0
+    for keys, want, want_depth, label in cases:
+        try:
+            r = run([SHOTS, tmp / "menu.ppm", *keys])
+            match = re.search(r"\bmode=(\d+)\b.*\bdepth=(\d+)\b", r.stdout)
+            if not match:
+                raise RuntimeError("missing mode/depth in shots output")
+            got, got_depth = (int(v) for v in match.groups())
+        except (RuntimeError, subprocess.TimeoutExpired, ValueError) as e:
+            print(f"FAIL {label}: {e}")
+            failed += 1
+            continue
+        if got != want or got_depth != want_depth:
+            print(f"FAIL {label}: mode {got}, depth {got_depth}; expected mode {want}, depth {want_depth}")
+            failed += 1
+        else:
+            print(f"ok   {label}")
+    return failed
+
+
 def main():
     screens = json.loads((HERE / "screens.json").read_text())
     failed, seen = 0, {}
     with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(6) as pool:
+        menu_failed = check_menu(Path(t))
         for sid, px, bad in pool.map(lambda s: check(s, Path(t)), screens):
             if px is not None and px in seen:
                 bad.append(f"same picture as {seen[px]}")
@@ -135,8 +167,10 @@ def main():
         print(f"{'FAIL' if power_bad else 'ok  '} power-popups"
               f"{': ' + '; '.join(power_bad) if power_bad else ''}")
     print(f"{len(screens) - failed}/{len(screens)} screens pass; browser build "
-          f"{'compared' if SIM_JS.exists() else 'NOT BUILT, not compared'}")
-    return bool(failed or power_bad)
+          f"{'compared' if SIM_JS.exists() else 'NOT BUILT, not compared'}; "
+          f"MENU checks {'pass' if not menu_failed else 'FAIL'}; "
+          f"power checks {'pass' if not power_bad else 'FAIL'}")
+    return bool(failed or menu_failed or power_bad)
 
 
 if __name__ == "__main__":

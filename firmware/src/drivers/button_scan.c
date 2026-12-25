@@ -50,6 +50,10 @@ static const button_id_t bit_to_button[15] = {
 #define REPEAT_INTERVAL   75   /* 150ms between repeats (~6.7/sec) */
 #define NUM_BUTTONS       15
 
+#define HOLD_IDLE           0
+#define HOLD_SHORT_PENDING  1
+#define HOLD_SENT           2
+
 /* Buttons that auto-repeat when held (directional navigation) */
 static const uint16_t repeat_mask =
     (1 << 10) |  /* BTN_UP */
@@ -59,9 +63,17 @@ static const uint16_t repeat_mask =
 
 static QueueHandle_t  s_button_queue = NULL;
 static volatile uint16_t s_raw_state = 0;
-static uint8_t s_debounce[NUM_BUTTONS] = {0};
+static uint16_t s_debounce[NUM_BUTTONS] = {0};
 static uint16_t s_repeat[NUM_BUTTONS] = {0};
+static uint8_t s_hold_state[NUM_BUTTONS] = {0};
 static uint8_t s_started = 0;
+
+/* Hold-capable buttons defer their short press until release. Add CH1/CH2
+ * here when their hold actions are implemented; the queue event API is shared. */
+static bool hold_capable(button_id_t button)
+{
+    return button == BTN_MENU;
+}
 
 /* ═══════════════════════════════════════════════════════════════════
  * GPIO helpers — reconfigure pins each scan phase
@@ -214,26 +226,45 @@ void TMR3_GLOBAL_IRQHandler(void) {
 
     for (int i = 0; i < NUM_BUTTONS; i++) {
         uint16_t mask = (1 << i);
+        button_id_t btn = bit_to_button[i];
+        const bool can_hold = hold_capable(btn);
         if (events & mask) {
-            if (s_debounce[i] < 0xFF) s_debounce[i]++;
+            if (s_debounce[i] < 0xFFFF) s_debounce[i]++;
             if (s_debounce[i] == DEBOUNCE_CONFIRM) {
-                /* Confirmed press — send to queue from ISR */
-                button_id_t btn = bit_to_button[i];
-                xQueueSendFromISR(s_button_queue, &btn, &any_woken);
                 s_repeat[i] = 0;
-            } else if (s_debounce[i] > DEBOUNCE_CONFIRM && (repeat_mask & mask)) {
-                /* Auto-repeat for directional buttons */
-                if (s_repeat[i] < 0xFFFE) s_repeat[i]++;
-                if (s_repeat[i] == REPEAT_INITIAL ||
-                    (s_repeat[i] > REPEAT_INITIAL &&
-                     (s_repeat[i] - REPEAT_INITIAL) % REPEAT_INTERVAL == 0)) {
-                    button_id_t btn = bit_to_button[i];
+                if (can_hold) {
+                    /* Do not act yet: release means short, threshold means hold. */
+                    s_hold_state[i] = HOLD_SHORT_PENDING;
+                } else {
+                    /* Confirmed press — send to queue from ISR */
                     xQueueSendFromISR(s_button_queue, &btn, &any_woken);
+                }
+            } else if (s_debounce[i] > DEBOUNCE_CONFIRM) {
+                if (can_hold) {
+                    if (s_hold_state[i] == HOLD_SHORT_PENDING &&
+                        s_debounce[i] >= BUTTON_HOLD_TICKS) {
+                        button_id_t event = (button_id_t)(btn | BUTTON_EVENT_HOLD);
+                        xQueueSendFromISR(s_button_queue, &event, &any_woken);
+                        s_hold_state[i] = HOLD_SENT;
+                    }
+                } else if (repeat_mask & mask) {
+                    /* Auto-repeat for directional buttons */
+                    if (s_repeat[i] < 0xFFFE) s_repeat[i]++;
+                    if (s_repeat[i] == REPEAT_INITIAL ||
+                        (s_repeat[i] > REPEAT_INITIAL &&
+                         (s_repeat[i] - REPEAT_INITIAL) % REPEAT_INTERVAL == 0)) {
+                        xQueueSendFromISR(s_button_queue, &btn, &any_woken);
+                    }
                 }
             }
         } else {
+            if (can_hold && s_hold_state[i] == HOLD_SHORT_PENDING) {
+                /* A release before the hold threshold is the short action. */
+                xQueueSendFromISR(s_button_queue, &btn, &any_woken);
+            }
             s_debounce[i] = 0;
             s_repeat[i] = 0;
+            s_hold_state[i] = HOLD_IDLE;
         }
     }
 

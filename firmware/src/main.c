@@ -963,12 +963,19 @@ static void vInputTask(void *pvParameters)
         }
 #endif
 
-        /* Block until TMR3 ISR confirms a debounced button press */
+        /* Block until TMR3 ISR confirms a debounced button event */
         if (xQueueReceive(xInputQueue, &pressed, pdMS_TO_TICKS(100)) == pdTRUE) {
-            /* Every press is activity for the auto power-off. A key that
+            const uint32_t event = (uint32_t)pressed;
+            const button_id_t button = (button_id_t)(event & BUTTON_ID_MASK);
+            /* Every event is activity for the auto power-off. A key that
              * cancels its countdown does only that. */
-            if (!input_auto_off_activity(xDisplayQueue))
-                input_handle_button(pressed, xDisplayQueue);
+            const bool activity = input_auto_off_activity(xDisplayQueue);
+            if (!activity && button > BTN_NONE && button <= BTN_POWER) {
+                if (event & BUTTON_EVENT_HOLD)
+                    (void)input_handle_button_hold(button, xDisplayQueue);
+                else
+                    (void)input_handle_button(button, xDisplayQueue);
+            }
         }
 
         /* Auto power-off: countdown for the last 30 s, then off. */

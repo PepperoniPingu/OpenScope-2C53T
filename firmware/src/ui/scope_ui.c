@@ -11,6 +11,7 @@
  */
 
 #include "ui.h"
+#include "popup_ui.h"
 #include "lcd.h"
 #include "font.h"
 #include "theme.h"

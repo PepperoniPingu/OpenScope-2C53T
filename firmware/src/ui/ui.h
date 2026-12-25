@@ -126,13 +126,7 @@ extern volatile bool          persist_enabled;
 #define SETTINGS_ITEM_COUNT     12
 
 typedef enum {
-    SETTINGS_OSC_CH1_COUPLING = 0,
-    SETTINGS_OSC_CH1_PROBE,
-    SETTINGS_OSC_CH1_20M_LIMIT,
-    SETTINGS_OSC_CH2_COUPLING,
-    SETTINGS_OSC_CH2_PROBE,
-    SETTINGS_OSC_CH2_20M_LIMIT,
-    SETTINGS_OSC_SOFTKEYS,
+    SETTINGS_OSC_SOFTKEYS = 0,
     SETTINGS_OSC_ITEM_COUNT
 } settings_osc_item_t;
 

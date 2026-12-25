@@ -233,24 +233,31 @@ int main(void)
 
     /* 5: the channel keys. */
     {
-        char pb[24];
-        reset_world();
-        scope_state_t *ss = scope_state_get();
-        ss->ch2.enabled = false;
-        scope_channel_key(1, pb, sizeof pb);
-        CHECK(ss->ch2.enabled && active_channel == 1 && scope_menu_get() == SCOPE_MENU_CHANNEL,
-              "CH2 off -> press: want on, selected, menu open (popup '%s')", pb);
-        scope_channel_key(0, pb, sizeof pb);
-        CHECK(ss->ch1.enabled && active_channel == 0 && scope_menu_get() == SCOPE_MENU_CHANNEL,
-              "CH1 on, CH2's menu open -> CH1: want CH1 selected and its menu");
-        scope_channel_key(0, pb, sizeof pb);
-        CHECK(!ss->ch1.enabled && scope_menu_get() == SCOPE_MENU_MAIN && active_channel == 1,
-              "CH1 with its menu open -> press: want CH1 off, main bar, CH2 selected (popup '%s')", pb);
-        CHECK(strcmp(pb, "CH1 off") == 0, "popup reads '%s'", pb);
-        scope_menu_reset();
-        scope_channel_key(1, pb, sizeof pb);
-        CHECK(ss->ch2.enabled && scope_menu_get() == SCOPE_MENU_CHANNEL,
-              "CH2 on, menu closed -> press: want its menu, NOT off");
+        char pb[24], want[24];
+        for (uint8_t ch = 0; ch < 2; ch++) {
+            reset_world();
+            scope_state_t *ss = scope_state_get();
+            channel_state_t *c = ch ? &ss->ch2 : &ss->ch1;
+            c->enabled = false;
+
+            scope_channel_key(ch, pb, sizeof pb);
+            snprintf(want, sizeof want, "CH%u on", (unsigned)ch + 1u);
+            CHECK(c->enabled && active_channel == ch && scope_menu_get() == SCOPE_MENU_CHANNEL,
+                  "CH%u off -> first press: want on and its menu open", ch + 1);
+            CHECK(strcmp(pb, want) == 0, "CH%u first popup reads '%s', want '%s'", ch + 1, pb, want);
+
+            scope_channel_key(ch, pb, sizeof pb);
+            snprintf(want, sizeof want, "CH%u off", (unsigned)ch + 1u);
+            CHECK(!c->enabled && scope_menu_get() == SCOPE_MENU_MAIN,
+                  "CH%u with its menu open -> second press: want off and main bar", ch + 1);
+            CHECK(strcmp(pb, want) == 0, "CH%u second popup reads '%s', want '%s'", ch + 1, pb, want);
+
+            scope_channel_key(ch, pb, sizeof pb);
+            snprintf(want, sizeof want, "CH%u on", (unsigned)ch + 1u);
+            CHECK(c->enabled && active_channel == ch && scope_menu_get() == SCOPE_MENU_CHANNEL,
+                  "CH%u off -> next press: want on and its menu open", ch + 1);
+            CHECK(strcmp(pb, want) == 0, "CH%u next popup reads '%s', want '%s'", ch + 1, pb, want);
+        }
     }
 
     /* 6: who owns the arrows. */

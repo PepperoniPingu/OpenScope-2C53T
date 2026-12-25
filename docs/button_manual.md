@@ -305,13 +305,7 @@ saved (a new or erased unit) the release image (`guest-coldtrace`) starts in
 ### Oscilloscope Settings Sub-menu (depth 1)
 
 ```
-> CH1 Coupling      [DC / AC / GND]
-  CH1 Probe         [1X / 10X]
-  CH1 20M Limit     [ON / OFF]
-  CH2 Coupling      [DC / AC / GND]
-  CH2 Probe         [1X / 10X]
-  CH2 20M Limit     [ON / OFF]
-  Softkeys          [Always / Auto-hide / Off]
+> Softkeys          [Always / Auto-hide / Off]
 ```
 
 Press **OK** on any item to cycle its value. **MENU** to go back. Trigger mode and

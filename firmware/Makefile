@@ -33,6 +33,7 @@ FEATURES ?= FFT
 C_SOURCES  = src/main.c
 C_SOURCES += src/drivers/lcd.c
 C_SOURCES += src/ui/status_bar.c
+C_SOURCES += src/ui/popup_ui.c
 C_SOURCES += src/ui/scope_ui.c
 C_SOURCES += src/ui/meter_ui.c
 C_SOURCES += src/ui/softkey.c

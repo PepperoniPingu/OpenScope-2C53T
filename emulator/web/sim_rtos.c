@@ -124,6 +124,13 @@ void sim_rtos_tick(void)
     run_due();
 }
 
+void sim_rtos_advance(int ms)
+{
+    if (ms <= 0) return;
+    now += (TickType_t)ms;
+    run_due();
+}
+
 /* ── tasks ──────────────────────────────────────────────────────────── */
 
 BaseType_t xTaskCreate(TaskFunction_t fn, const char *name, unsigned stack,

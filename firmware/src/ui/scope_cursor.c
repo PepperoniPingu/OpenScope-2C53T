@@ -173,9 +173,9 @@ void scope_cursor_format(const scope_cursor_reading_t *r, char *out, uint32_t n)
     }
 
     /* Leading '~' for a value converted through a PROVISIONAL table row —
-     * the same one-character warning scope_cal_range_label() puts on the
-     * status bar, for the same reason: it is the only place a user can see
-     * the difference between "measured" and "roughly". */
+     * the same one-character warning scope_cal_range_label() puts on its
+     * calibrated diagnostic output, for the same reason: it is the only place
+     * a user can see the difference between "measured" and "roughly". */
     const char *mark = (r->confidence == SCOPE_CURSOR_PROVISIONAL) ? "~" : "";
     const char *sign = (r->value < 0.0f) ? "-" : "";
     const float mag  = (r->value < 0.0f) ? -r->value : r->value;

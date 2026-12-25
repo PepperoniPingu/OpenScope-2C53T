@@ -1107,12 +1107,10 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
              * it prints a confidently wrong VOLTAGE. */
             const bool vd_ok = fpga_apply_vdiv((uint8_t)(active_channel + 1),
                                                ch->vdiv_idx);
-            /* Same derived label the status bar shows — see scope_cal.h.
-             * Two different volts/div strings for one range would be worse
-             * than the wrong one we replaced. */
+            /* Nominal label shared with the status bar; calibration is unchanged. */
             char vd[12];
-            scope_cal_range_label((uint8_t)(active_channel + 1),
-                                  ch->vdiv_idx, vd, sizeof(vd));
+            scope_nominal_range_label((uint8_t)(active_channel + 1),
+                                      ch->vdiv_idx, vd, sizeof(vd));
             snprintf(pb, sizeof(pb), vd_ok ? "CH%d %s/div" : "CH%d %s NOT SET",
                      active_channel + 1, vd);
             popup_and_redraw(dq, pb);
@@ -1188,12 +1186,10 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
              * it prints a confidently wrong VOLTAGE. */
             const bool vd_ok = fpga_apply_vdiv((uint8_t)(active_channel + 1),
                                                ch->vdiv_idx);
-            /* Same derived label the status bar shows — see scope_cal.h.
-             * Two different volts/div strings for one range would be worse
-             * than the wrong one we replaced. */
+            /* Nominal label shared with the status bar; calibration is unchanged. */
             char vd[12];
-            scope_cal_range_label((uint8_t)(active_channel + 1),
-                                  ch->vdiv_idx, vd, sizeof(vd));
+            scope_nominal_range_label((uint8_t)(active_channel + 1),
+                                      ch->vdiv_idx, vd, sizeof(vd));
             snprintf(pb, sizeof(pb), vd_ok ? "CH%d %s/div" : "CH%d %s NOT SET",
                      active_channel + 1, vd);
             popup_and_redraw(dq, pb);

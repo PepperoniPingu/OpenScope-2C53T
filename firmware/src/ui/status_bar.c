@@ -30,14 +30,14 @@ static uint8_t status_bar_drawn = 0;
  * colour. The channel number is a badge -- a dark digit on the channel's
  * colour -- because "1:637mV" read as a decimal number on the first image.
  *
- * Every label is DERIVED, as it was in the bottom bar: volts/div from the
- * bench-measured gain (scope_cal.h; uncalibrated ranges read "--", provisional
- * ones carry '~'), the timebase from the measured sample rate and this
- * renderer's 32 samples per division (scope_timebase.h). */
+ * The volts/div labels are the nominal 1-2-5 frontend ranges; calibrated
+ * values remain in scope_cal.h. The timebase is derived from the measured
+ * sample rate and this renderer's 32 samples per division
+ * (scope_timebase.h). */
 #define SB_Y      2
 #define SB_CH1_X  2
 #define SB_CH2_X  86
-#define SB_BOX_W  82        /* badge + widest tag, "~12.52V AC" */
+#define SB_BOX_W  82        /* badge + widest nominal tag */
 #define SB_BADGE_W 10
 #define SB_H_X    170
 #define SB_H_W    57        /* "H:64.00ms" is 56 px */
@@ -79,7 +79,7 @@ static void scope_status_draw(void)
             lcd_fill_rect(x + SB_BADGE_W, SB_Y, 2, font_small.height, bg);
             if (c->enabled) {
                 char vd[12];
-                scope_cal_range_label((uint8_t)(ch + 1u), c->vdiv_idx, vd, sizeof(vd));
+                scope_nominal_range_label((uint8_t)(ch + 1u), c->vdiv_idx, vd, sizeof(vd));
                 snprintf(buf, sizeof(buf), "%s %s", vd, coupling_labels[c->coupling]);
             } else {
                 snprintf(buf, sizeof(buf), "off");

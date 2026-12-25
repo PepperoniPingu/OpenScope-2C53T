@@ -988,12 +988,12 @@ static float draw_channel_autofit(const volatile uint8_t *buf, uint16_t color,
 /* Fixed-scale ("true volts/div") render — the graticule-honesty path (M3).
  *
  * Maps sample -> y at a CONSTANT 256/SCOPE_H counts per pixel, the exact
- * inverse of the geometry the grid and the status bar already assume:
+ * inverse of the geometry the grid assumes:
  * SCOPE_CAL_COUNTS_PER_DIV counts per SCOPE_GRID_PX division (the _Static_assert below
  * ties the two together, so they cannot drift). Unlike autofit this does NOT
  * rescale to the band height, so one division on the glass is worth exactly the
- * volts/div scope_cal_volts_per_div() prints — that equality is the entire
- * point.
+ * calibrated volts/div from scope_cal_volts_per_div(). The nominal status-bar
+ * label is deliberately independent of that calibrated value.
  *
  * The trace is positioned by the real ADC value about `center` (ADC mid-scale,
  * where `fpga scope center` parks a centred baseline). An uncentred DC offset
@@ -1037,9 +1037,9 @@ static float draw_channel_fixed(const volatile uint8_t *buf, uint16_t color,
         prev_y = y;
     }
 
-    /* The inverse of the slope above, and the one the status bar's volts/div
-     * already assumes. Returned rather than recomputed at the call site so
-     * the cursor can never disagree with the plot. */
+    /* The inverse of the slope above, and the one the calibrated true-scale
+     * path assumes. Returned rather than recomputed at the call site so the
+     * cursor can never disagree with the plot. */
     return 256.0f / (float)SCOPE_H;
 }
 

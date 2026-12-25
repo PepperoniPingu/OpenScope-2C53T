@@ -4314,6 +4314,7 @@ static void fpga_warmtest_acq_task(void *pv)
             acq_single_rearm_req = false;
             single_done = false;
             single_discard = true;
+            held = false;
         }
         acq_single_done_pub = single_done;
 #if !FPGA_HW_EDGE_SELECT

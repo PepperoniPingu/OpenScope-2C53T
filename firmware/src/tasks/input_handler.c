@@ -500,10 +500,14 @@ static void trig_source_follow_channels(void)
  * wire, not the setter's intent. NULL = the write failed. */
 static void trig_level_text(const char *what, char *pb, size_t n)
 {
-    const unsigned q = (unsigned)fpga_acq_trig_q4_get();
-    if (what == NULL)  snprintf(pb, n, "Trig level NOT SET");
-    else if (q & 15u)  snprintf(pb, n, "%s%u.%02u", what, q >> 4, (q & 15u) * 100u / 16u);
-    else               snprintf(pb, n, "%s%u", what, q >> 4);
+    const int32_t q = fpga_acq_trig_q4_get();
+    if (what == NULL) {
+        snprintf(pb, n, "Trig level NOT SET");
+    } else {
+        char value[16];
+        trig_level_format(value, sizeof value, q, false, 0.0f, 0.0f);
+        snprintf(pb, n, "%s%s", what, value);
+    }
 }
 
 /* UP/DOWN on the level: one ADC code a press (an eighth while averaging),

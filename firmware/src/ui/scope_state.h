@@ -218,6 +218,12 @@ void scope_cycle_probe(channel_state_t *ch);
 void scope_toggle_bw_limit(channel_state_t *ch);
 void scope_toggle_channel(channel_state_t *ch);
 void scope_adjust_vdiv(channel_state_t *ch, int direction);
+void scope_adjust_position(channel_state_t *ch, int direction, int16_t mid_y,
+                           int16_t plot_top, int16_t plot_bot);
+int16_t scope_position_clamp(int16_t position, int16_t mid_y,
+                             int16_t plot_top, int16_t plot_bot);
+int16_t scope_position_trace_y(int y, int16_t position,
+                               int16_t y_top, int16_t y_bot);
 void scope_adjust_timebase(scope_state_t *s, int direction);
 void scope_toggle_running(scope_state_t *s);
 

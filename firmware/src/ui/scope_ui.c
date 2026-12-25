@@ -264,7 +264,9 @@ static void draw_ground_markers(const scope_state_t *ss, const theme_t *th)
 {
     /* CH1 ground marker — small right-pointing arrow with "1" */
     if (ss->ch1.enabled) {
-        int16_t ch1_y = SCOPE_MID_Y - ss->ch1.position;
+        int16_t ch1_y = SCOPE_MID_Y - scope_position_clamp(ss->ch1.position,
+                                                            (int16_t)SCOPE_MID_Y,
+                                                            SCOPE_TOP, (int16_t)SCOPE_BOT);
         if (ch1_y >= SCOPE_TOP + 2 && ch1_y <= SCOPE_BOT - 3) {
             lcd_set_pixel(0, (uint16_t)ch1_y, th->ch1);
             lcd_set_pixel(1, (uint16_t)ch1_y, th->ch1);
@@ -281,7 +283,9 @@ static void draw_ground_markers(const scope_state_t *ss, const theme_t *th)
 
     /* CH2 ground marker */
     if (ss->ch2.enabled) {
-        int16_t ch2_y = SCOPE_MID_Y - ss->ch2.position;
+        int16_t ch2_y = SCOPE_MID_Y - scope_position_clamp(ss->ch2.position,
+                                                            (int16_t)SCOPE_MID_Y,
+                                                            SCOPE_TOP, (int16_t)SCOPE_BOT);
         if (ch2_y >= SCOPE_TOP + 2 && ch2_y <= SCOPE_BOT - 3) {
             lcd_set_pixel(0, (uint16_t)ch2_y, th->ch2);
             lcd_set_pixel(1, (uint16_t)ch2_y, th->ch2);
@@ -668,7 +672,18 @@ typedef struct {
     int16_t y_top, y_bot;
     int     h, span, mn;      /* span and mn in 1/256 counts (dsp/avg_sample.h) */
     const volatile int8_t *fr; /* the drawn samples' fractions, or NULL */
+    int16_t position;
 } autofit_t;
+
+static int16_t render_position(int8_t mask_ch)
+{
+    const scope_state_t *ss = scope_state_get();
+    int16_t position = 0;
+    if (mask_ch == 0) position = ss->ch1.position;
+    if (mask_ch == 1) position = ss->ch2.position;
+    return scope_position_clamp(position, (int16_t)SCOPE_MID_Y,
+                                SCOPE_TOP, (int16_t)SCOPE_BOT);
+}
 
 /* mask_ch: the channel this band draws (0/1), or -1. When a finished mask
  * covers it, the fit also spans the mask's extent, so the bounds drawn over
@@ -705,14 +720,13 @@ static void autofit_prep(autofit_t *a, const volatile uint8_t *buf,
     a->span  = span;
     a->mn    = mn;
     a->fr    = fr;
+    a->position = render_position(mask_ch);
 }
 
 static inline int16_t autofit_y_fine(const autofit_t *a, int v)
 {
     int yy = (int)(a->y_bot - 2) - ((v - a->mn) * a->h) / a->span;
-    if (yy < a->y_top) yy = a->y_top;
-    if (yy >= a->y_bot) yy = a->y_bot - 1;
-    return (int16_t)yy;
+    return scope_position_trace_y(yy, a->position, a->y_top, a->y_bot);
 }
 
 static inline int16_t autofit_y(const autofit_t *a, uint8_t v)
@@ -814,7 +828,7 @@ static int16_t trigger_marker_y_full(const scope_state_t *ss)
     const bool c1 = ss->ch1.enabled, c2 = ss->ch2.enabled;
     const volatile uint8_t *src = src2 ? b2 : b1;
     uint16_t toff = scope_soft_trigger_offset(ss, src);
-    autofit_t a = { false, 0, 0, 0, 8 * 256, 0, NULL };
+    autofit_t a = { false, 0, 0, 0, 8 * 256, 0, NULL, 0 };
     if (c1 && c2)
         autofit_prep(&a, src + toff, src2 ? (int16_t)(SCOPE_MID_Y + 1) : (int16_t)SCOPE_TOP,
                                      src2 ? (int16_t)SCOPE_BOT : (int16_t)(SCOPE_MID_Y - 1),
@@ -976,22 +990,20 @@ static float draw_channel_fixed(const volatile uint8_t *buf, uint16_t color,
 {
     uint16_t n = (LCD_WIDTH < 512u) ? (uint16_t)LCD_WIDTH : 512u;
     int16_t  y_mid = (int16_t)((y_top + y_bot) / 2);
+    const int16_t position = render_position(mask_ch);
     const uint16_t fail_c = theme_get()->warning;
 
     int16_t prev_y = -1;
     for (uint16_t x = 0; x < n; x++) {
         int yy = (int)y_mid - ((int)buf[x] - (int)center) * SCOPE_H / 256;
-        if (yy < y_top)   yy = y_top;
-        if (yy >= y_bot)  yy = y_bot - 1;
-        int16_t y = (int16_t)yy;
+        int16_t y = scope_position_trace_y(yy, position, y_top, y_bot);
         uint16_t cc = mask_px_fail(mask_ch, x) ? fail_c : color;
         uint8_t blo, bhi;
         if (g_mask_bounds_on && mask_ch >= 0 && MASK_BOUND_DOT(x) &&
             scope_mask_bound_at((uint8_t)mask_ch, x, g_trig_x_actual, &blo, &bhi)) {
             for (int k = 0; k < 2; k++) {          /* same transform as the trace */
                 int by = (int)y_mid - ((int)(k ? bhi : blo) - (int)center) * SCOPE_H / 256;
-                if (by < y_top)  by = y_top;
-                if (by >= y_bot) by = y_bot - 1;
+                by = scope_position_trace_y(by, position, y_top, y_bot);
                 lcd_set_pixel(x, (uint16_t)by, theme_get()->text_secondary);
             }
         }
@@ -1295,7 +1307,9 @@ void draw_demo_waveform(uint32_t frame)
 
     /* CH1: sine wave — scale based on vdiv index */
     if (ss->ch1.enabled) {
-        int16_t ch1_center = SCOPE_MID_Y - ss->ch1.position;
+        int16_t ch1_center = SCOPE_MID_Y - scope_position_clamp(ss->ch1.position,
+                                                                 (int16_t)SCOPE_MID_Y,
+                                                                 SCOPE_TOP, (int16_t)SCOPE_BOT);
         int16_t amplitude = 40 - (int16_t)(ss->ch1.vdiv_idx * 2);
         if (amplitude < 10) amplitude = 10;
 
@@ -1312,7 +1326,9 @@ void draw_demo_waveform(uint32_t frame)
 
     /* CH2: square wave */
     if (ss->ch2.enabled) {
-        int16_t ch2_center = SCOPE_MID_Y + 50 - ss->ch2.position;
+        int16_t ch2_center = SCOPE_MID_Y + 50 - scope_position_clamp(ss->ch2.position,
+                                                                      (int16_t)SCOPE_MID_Y,
+                                                                      SCOPE_TOP, (int16_t)SCOPE_BOT);
 
         for (uint16_t x = 0; x < LCD_WIDTH; x++) {
             uint8_t phase = (uint8_t)((x * 4 + draw_frame) & 0x3F);
@@ -2314,15 +2330,12 @@ void draw_scope_live_frame(void)
      * full path draws the trace over that strip and then paints the badges on
      * top, so matching its geometry means matching its y_bot, not its visible
      * extent.
-     *
-     * The channel position offset is deliberately NOT applied. The full path
-     * ignores it, and against an autoscaled trace it has no meaning — keeping
-     * it here is what let the two paths disagree in the first place. */
+     */
     const bool en1 = ss->ch1.enabled;
     const bool en2 = ss->ch2.enabled;
 
-    autofit_t a1 = { false, 0, 0, 0, 8 * 256, 0, NULL };
-    autofit_t a2 = { false, 0, 0, 0, 8 * 256, 0, NULL };
+    autofit_t a1 = { false, 0, 0, 0, 8 * 256, 0, NULL, 0 };
+    autofit_t a2 = { false, 0, 0, 0, 8 * 256, 0, NULL, 0 };
     if (en1 && en2) {
         autofit_prep(&a1, b1, SCOPE_TOP, SCOPE_MID_Y - 1, 0);
         autofit_prep(&a2, b2, SCOPE_MID_Y + 1, SCOPE_BOT, 1);

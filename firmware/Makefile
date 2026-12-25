@@ -919,6 +919,14 @@ $(BUILD_DIR)/test_trig_level: tests/test_trig_level.c src/dsp/trig_level.c src/d
 test-trig-level: $(BUILD_DIR)/test_trig_level
 	$<
 
+$(BUILD_DIR)/test_scope_position: tests/test_scope_position.c src/ui/scope_state.c src/ui/scope_state.h \
+                                  src/ui/scope_geom.h | $(BUILD_DIR)
+	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -Isrc/ui -Isrc/drivers $< src/ui/scope_state.c -o $@
+
+.PHONY: test-scope-position
+test-scope-position: $(BUILD_DIR)/test_scope_position
+	$<
+
 # Softkeys setting (Always / Auto-hide / Off): when the bar is up, what a press
 # does while it is hidden, how tall the plot is, and the saved setting's byte.
 $(BUILD_DIR)/test_scope_layout: tests/test_scope_layout.c src/ui/scope_layout.c src/ui/scope_layout.h \

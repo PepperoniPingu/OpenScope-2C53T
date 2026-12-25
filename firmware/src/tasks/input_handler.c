@@ -217,6 +217,15 @@ static void trig_position_move(int dir, char *pb, size_t n)
                    pb, (uint32_t)n);
 }
 
+static void channel_position_move(int dir, char *pb, size_t n)
+{
+    scope_state_t *ss = scope_state_get();
+    channel_state_t *ch = (active_channel == 0) ? &ss->ch1 : &ss->ch2;
+    scope_adjust_position(ch, dir, (int16_t)(SCOPE_PLOT_TOP + SCOPE_PLOT_H / 2),
+                          SCOPE_PLOT_TOP, (int16_t)SCOPE_PLOT_BOT);
+    snprintf(pb, n, "CH%d pos %+d", active_channel + 1, ch->position);
+}
+
 /* CH1/CH2: DC <-> AC on the real relay. The label changes only if the relay
  * did (fpga_apply_coupling verifies by readback), so the popup and the info
  * bar can no longer say "AC" over a DC-coupled input -- which they did, on
@@ -361,7 +370,7 @@ void scope_key_arrows(void)
         scope_show_popup("Cursors off: V/div");
         return;
     }
-    /* V/div -> Trig level (UP/DN) -> Position (LT/RT) -> Mask tolerance
+    /* V/div -> Trig level (UP/DN) -> Position (UP/DN, LT/RT) -> Mask tolerance
      * (only while a mask exists). The level has had a control since
      * 2026-09-22; before that reg 0x08 had none. */
     if (mask_focus_active()) {
@@ -373,7 +382,7 @@ void scope_key_arrows(void)
     } else if (scope_trig_level_focus) {
         scope_trig_level_focus = false;
         scope_hpos_focus = true;
-        scope_show_popup("LT/RT: Position");
+        scope_show_popup("UP/DN: Pos  LT/RT: Time");
     } else if (scope_mask_state() != MASK_PF_EMPTY) {
         scope_hpos_focus = false;
         scope_mask_focus = true;
@@ -1050,6 +1059,10 @@ static uint8_t input_handle_button_impl(button_id_t button, QueueHandle_t dq, bo
             trig_level_key(+1, pb, sizeof(pb));
             popup_and_redraw(dq, pb);
         }
+        else if (current_mode == MODE_OSCILLOSCOPE && scope_hpos_focus) {
+            channel_position_move(+1, pb, sizeof(pb));
+            popup_and_redraw(dq, pb);
+        }
         else if (current_mode == MODE_OSCILLOSCOPE) {
             channel_state_t *ch = (active_channel == 0) ? &ss->ch1 : &ss->ch2;
             scope_adjust_vdiv(ch, 1);
@@ -1123,6 +1136,10 @@ static uint8_t input_handle_button_impl(button_id_t button, QueueHandle_t dq, bo
         }
         else if (current_mode == MODE_OSCILLOSCOPE && scope_trig_level_focus) {
             trig_level_key(-1, pb, sizeof(pb));
+            popup_and_redraw(dq, pb);
+        }
+        else if (current_mode == MODE_OSCILLOSCOPE && scope_hpos_focus) {
+            channel_position_move(-1, pb, sizeof(pb));
             popup_and_redraw(dq, pb);
         }
         else if (current_mode == MODE_OSCILLOSCOPE) {

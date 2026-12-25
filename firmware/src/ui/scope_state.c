@@ -160,6 +160,36 @@ void scope_adjust_vdiv(channel_state_t *ch, int direction)
     ch->vdiv_idx = (uint8_t)idx;
 }
 
+int16_t scope_position_clamp(int16_t position, int16_t mid_y,
+                             int16_t plot_top, int16_t plot_bot)
+{
+    int min_position = (int)mid_y - (int)plot_bot + 3;
+    int max_position = (int)mid_y - (int)plot_top - 2;
+    if (min_position > max_position) min_position = max_position = (int)mid_y;
+    if (position < min_position) position = (int16_t)min_position;
+    if (position > max_position) position = (int16_t)max_position;
+    return position;
+}
+
+void scope_adjust_position(channel_state_t *ch, int direction, int16_t mid_y,
+                           int16_t plot_top, int16_t plot_bot)
+{
+    int position = scope_position_clamp(ch->position, mid_y, plot_top, plot_bot);
+    if (direction > 0) position += 4;
+    if (direction < 0) position -= 4;
+    position = scope_position_clamp((int16_t)position, mid_y, plot_top, plot_bot);
+    ch->position = (int16_t)position;
+}
+
+int16_t scope_position_trace_y(int y, int16_t position,
+                               int16_t y_top, int16_t y_bot)
+{
+    int yy = (int)y - (int)position;
+    if (yy < y_top) yy = y_top;
+    if (yy >= y_bot) yy = (int)y_bot - 1;
+    return (int16_t)yy;
+}
+
 void scope_adjust_timebase(scope_state_t *s, int direction)
 {
     int idx = (int)s->timebase_idx + direction;

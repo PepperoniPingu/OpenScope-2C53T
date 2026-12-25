@@ -311,12 +311,11 @@ saved (a new or erased unit) the release image (`guest-coldtrace`) starts in
   CH2 Coupling      [DC / AC / GND]
   CH2 Probe         [1X / 10X]
   CH2 20M Limit     [ON / OFF]
-  Trigger Mode      [Auto / Normal / Single]
-  Trigger Edge      [Rising / Falling]
   Softkeys          [Always / Auto-hide / Off]
 ```
 
-Press **OK** on any item to cycle its value. **MENU** to go back.
+Press **OK** on any item to cycle its value. **MENU** to go back. Trigger mode and
+slope/edge are available through the Scope softkey Trigger menu and remain saved.
 
 ### Math / Persist Sub-menu (depth 3)
 

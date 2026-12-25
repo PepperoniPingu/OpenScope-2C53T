@@ -25,10 +25,10 @@ predicted defects ([findings.md](../findings.md)).
 
 | ID | Do | Expect | Result | Note |
 |---|---|---|---|---|
-| SE-10 | OK on Oscilloscope Settings | Rows: CH1 Coupling, CH1 Probe, CH1 20M Limit, CH2 ×3, Trigger Mode, **Trigger Edge** (**F14** predicts the last row is not drawn) | | |
+| SE-10 | OK on Oscilloscope Settings | Rows: CH1 Coupling, CH1 Probe, CH1 20M Limit, CH2 ×3, Softkeys | | |
 | SE-11 | Change CH1 Coupling and Probe, then MENU, MENU to Scope | The Scope info bar and popups agree with what you set | | |
 | SE-12 | 20M Limit | Shows `n/a`; pressing OK changes nothing. Is "n/a" clear enough? | | |
-| SE-13 | Trigger Edge: DOWN to it, OK | You can see the row and its new value (**F14**) | | |
+| SE-13 | Softkeys: DOWN to it, LEFT/RIGHT | The row is visible and its value cycles | | |
 
 ## 3. Math / Persist
 

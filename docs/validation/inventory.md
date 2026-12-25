@@ -229,8 +229,9 @@ only 7 rows show at a time.
 | CH1 Probe | 1X / 10X | MEASURED (EXP-70) |
 | CH1 20M Limit | `n/a` | REFUSED |
 | CH2 Coupling / Probe / 20M | same | same |
-| Trigger Mode | Auto / Normal / Single | LIVE |
-| Trigger Edge | Rising / Falling | **HIDDEN**: 8 rows, 7 fit, no scrolling. Selectable blind. |
+| Softkeys | Always / Auto-hide / Off | LIVE |
+
+Trigger mode and slope/edge remain available through the Scope softkey Trigger menu.
 
 **Math / Persist** (OK only): Math Channel Off → A+B → A−B → A×B → −A → −B; Persistence
 On/Off; Back. Both overlays are DEMO (section 2.1). Math is saved across power cycles;

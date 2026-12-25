@@ -4210,19 +4210,14 @@ static void fpga_warmtest_acq_task(void *pv)
      * hold until the mode is re-selected. */
     bool capture_in_flight = false;
     bool single_done = false;
-    /* SINGLE arm (OK, RUN, or selecting the mode): the FPGA holds a completed
-     * record until it is read (EXP-53), so the first read after an arm can
-     * return one captured BEFORE it -- on the bench (2026-12-16) OK with the
-     * signal already removed went straight to "Done" with the old signal.
-     * That read is consumed unpublished; it also starts the fresh capture. */
-    bool single_discard = false;
     uint32_t last_handover_tick = 0;   /* EXP-54: tick of the last PC0-strobed read */
     uint32_t last_read_tick = 0;
     uint32_t last_commit_tick = 0;
     uint32_t polls_since_handover = 0;
     trigger_mode_t last_mode = TRIG_AUTO;
     /* Set while a hold below reads nothing (STOP, SINGLE done, a mask
-     * failure held); the first read after it drops a handover as stale. */
+     * failure held) or on a fresh SINGLE arm; the first read after it drops
+     * a handover as stale (EXP-53/54). */
     bool held = false;
 #if FPGA_HW_EDGE_SELECT
     bool asked = false;                /* reg 0x0C written since the last read */
@@ -4307,13 +4302,13 @@ static void fpga_warmtest_acq_task(void *pv)
         trigger_mode_t mode_now = (ss_acq == NULL) ? TRIG_AUTO : ss_acq->trigger.mode;
         if (mode_now != last_mode) {           /* re-selecting SINGLE re-arms it */
             single_done = false;
-            single_discard = (mode_now == TRIG_SINGLE);
+            if (mode_now == TRIG_SINGLE) held = true;
             last_mode = mode_now;
         }
         if (acq_single_rearm_req) {            /* OK in SINGLE (F32, 2026-12-16) */
             acq_single_rearm_req = false;
             single_done = false;
-            single_discard = true;
+            if (mode_now == TRIG_SINGLE) held = true;
         }
         acq_single_done_pub = single_done;
 #if !FPGA_HW_EDGE_SELECT
@@ -4590,11 +4585,6 @@ static void fpga_warmtest_acq_task(void *pv)
         } else {
             polls_since_handover++;
             fpga.acq_poll_reads++;
-        }
-        if (single_discard) {
-            single_discard = false;            /* a pre-arm record: not this shot */
-            fpga.acq_single_discards++;
-            continue;
         }
         if (!triggered) {
             if (auto_mode && acq_gate_enable) {

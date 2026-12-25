@@ -65,7 +65,7 @@ and a flashing `LOW` below 3.3 V.
 
 | Button | Does | Status |
 |---|---|---|
-| CH1 / CH2 | Makes that channel active and toggles **DC ↔ AC**. The relay is read back; a popup shows "CH1 AC" or "CH1 AC NOT SET". No GND. | MEASURED (EXP-70) |
+| CH1 / CH2 | First press selects the channel and opens its menu. Pressing again with that menu open turns the channel off; the next press turns it on. Coupling and probe are in the channel menu. | LIVE |
 | SELECT | Probe 1X ↔ 10X on the active channel; every volts readout ×10 | MEASURED (EXP-70) |
 | UP / DOWN | Active channel's range 0..9 (popup "CH1 643mV/div") | LIVE. Ranges 5-7 measured; 4, 8, 9 marked `~`; 0-3 `--` |
 | LEFT / RIGHT | Timebase code 0..20 (popup "H=2.56ms/div") | LIVE. Codes 14-20 measured, 13 `~`, 0-12 `--` |
@@ -225,10 +225,6 @@ only 7 rows show at a time.
 
 | Row | Values | Status |
 |---|---|---|
-| CH1 Coupling | DC / AC | MEASURED (EXP-70) |
-| CH1 Probe | 1X / 10X | MEASURED (EXP-70) |
-| CH1 20M Limit | `n/a` | REFUSED |
-| CH2 Coupling / Probe / 20M | same | same |
 | Softkeys | Always / Auto-hide / Off | LIVE |
 
 Trigger mode and slope/edge remain available through the Scope softkey Trigger menu.

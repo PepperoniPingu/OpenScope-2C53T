@@ -70,31 +70,9 @@ static uint32_t settings_now_ms(void)
  * Oscilloscope settings Left/Right handler
  * ═══════════════════════════════════════════════════════════════════ */
 
-static void channel_cycle_coupling(uint8_t ch, channel_state_t *c, const char *name,
-                                   char *pb, size_t n);
-
 static void osc_settings_adjust(int dir)
 {
-    scope_state_t *ss = scope_state_get();
     switch (settings_sub_selected) {
-    case SETTINGS_OSC_CH1_COUPLING: /* CH1 Coupling -- the relay, DC <-> AC; two states, so dir is moot */
-        { char t[24]; channel_cycle_coupling(0, &ss->ch1, "CH1", t, sizeof(t)); }
-        break;
-    case SETTINGS_OSC_CH1_PROBE: /* CH1 Probe */
-        ss->ch1.probe = (probe_t)((ss->ch1.probe + PROBE_COUNT + dir) % PROBE_COUNT);
-        break;
-    case SETTINGS_OSC_CH1_20M_LIMIT: /* CH1 20M Limit -- no hardware path known; see the menu row */
-        ss->ch1.bw_limit = false;
-        break;
-    case SETTINGS_OSC_CH2_COUPLING: /* CH2 Coupling -- the relay, DC <-> AC; two states, so dir is moot */
-        { char t[24]; channel_cycle_coupling(1, &ss->ch2, "CH2", t, sizeof(t)); }
-        break;
-    case SETTINGS_OSC_CH2_PROBE: /* CH2 Probe */
-        ss->ch2.probe = (probe_t)((ss->ch2.probe + PROBE_COUNT + dir) % PROBE_COUNT);
-        break;
-    case SETTINGS_OSC_CH2_20M_LIMIT: /* CH2 20M Limit -- no hardware path known; see the menu row */
-        ss->ch2.bw_limit = false;
-        break;
     case SETTINGS_OSC_SOFTKEYS: /* Softkeys: Always / Auto-hide / Off (scope_layout.h) */
         scope_bars_mode_set((scope_bars_mode_t)((scope_bars_mode_get() + SCOPE_BARS_MODE_COUNT + dir)
                                                 % SCOPE_BARS_MODE_COUNT));
@@ -108,8 +86,6 @@ static void osc_settings_adjust(int dir)
 
 void input_handle_settings_ok(void)
 {
-    scope_state_t *ss = scope_state_get();
-
     if (settings_depth == 0) {
         switch (settings_selected) {
         case 0: /* Oscilloscope Settings -- enter sub-menu */
@@ -158,19 +134,7 @@ void input_handle_settings_ok(void)
             break;
         }
     } else if (settings_depth == 1) {
-        /* Oscilloscope settings sub-menu */
         switch (settings_sub_selected) {
-        /* Coupling through the relay, as on the CH1/CH2 buttons; the popup
-         * text is discarded here -- the menu redraw shows the label, which
-         * only changes when the relay did. */
-        case SETTINGS_OSC_CH1_COUPLING: { char t[24]; channel_cycle_coupling(0, &ss->ch1, "CH1", t, sizeof(t)); } break;
-        case SETTINGS_OSC_CH1_PROBE: scope_cycle_probe(&ss->ch1); break;
-        /* 20M limit: refused. Its only consumer was an unobeyed USART bit,
-         * so it was label-only in every build (EXP-70 audit). */
-        case SETTINGS_OSC_CH1_20M_LIMIT: ss->ch1.bw_limit = false; break;
-        case SETTINGS_OSC_CH2_COUPLING: { char t[24]; channel_cycle_coupling(1, &ss->ch2, "CH2", t, sizeof(t)); } break;
-        case SETTINGS_OSC_CH2_PROBE: scope_cycle_probe(&ss->ch2); break;
-        case SETTINGS_OSC_CH2_20M_LIMIT: ss->ch2.bw_limit = false; break;
         case SETTINGS_OSC_SOFTKEYS: osc_settings_adjust(1); break;
         default: break;
         }

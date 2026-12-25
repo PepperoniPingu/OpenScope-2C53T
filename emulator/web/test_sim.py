@@ -94,6 +94,40 @@ def check_power(tmp):
     return bad
 
 
+def screen_rows(keys):
+    r = subprocess.run([str(SHOTS), "texts", *keys], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise RuntimeError(f"{' '.join(keys)}: {r.stderr.strip()}")
+    first = r.stdout.split("\n\n", 1)[0]
+    return [json.loads(line) for line in first.splitlines() if line.startswith("{")]
+
+
+def channel_event_checks():
+    bad = []
+    for key, number in (("ch1", "1"), ("ch2", "2")):
+        cases = (
+            (1, ("CH%u selected", "CH%u on"), f"CH{number} Coupling"),
+            (2, ("CH%u off",), None),
+            (3, ("CH%u on",), f"CH{number} Coupling"),
+        )
+        for presses, popup_names, menu_label in cases:
+            try:
+                rows = screen_rows([key] * presses)
+            except RuntimeError as exc:
+                bad.append(f"{key} x{presses}: {exc}")
+                continue
+            labels = {row.get("en") for row in rows}
+            popups = {(row.get("en"), row.get("args")) for row in rows}
+            if not any((name, number) in popups for name in popup_names):
+                bad.append(f"{key} x{presses}: missing expected channel popup")
+            if menu_label is None:
+                if "CH1 Coupling" in labels or "CH2 Coupling" in labels:
+                    bad.append(f"{key} x{presses}: channel menu did not close")
+            elif menu_label not in labels:
+                bad.append(f"{key} x{presses}: missing {menu_label}")
+    return bad
+
+
 def check(screen, tmp):
     keys, sid = screen["keys"].split(), screen["id"]
     try:
@@ -179,7 +213,9 @@ def check_osc_settings_navigation():
         while True:
             rows = screen_texts(keys)
             labels = {row.get("en") for row in rows}
-            for label in ("Trigger Mode", "Trigger Edge"):
+            for label in ("Trigger Mode", "Trigger Edge",
+                          "CH1 Coupling", "CH1 Probe", "CH1 20M Limit",
+                          "CH2 Coupling", "CH2 Probe", "CH2 20M Limit"):
                 if label in labels:
                     bad.append(f"{label} is still drawn")
             selected = selected_row(rows)
@@ -228,6 +264,12 @@ def main():
             power_bad = [str(e)]
         print(f"{'FAIL' if power_bad else 'ok  '} power-popups"
               f"{': ' + '; '.join(power_bad) if power_bad else ''}")
+        try:
+            channel_bad = channel_event_checks()
+        except (RuntimeError, subprocess.TimeoutExpired, AssertionError) as e:
+            channel_bad = [str(e)]
+        print(f"{'FAIL' if channel_bad else 'ok  '} channel-events"
+              f"{': ' + '; '.join(channel_bad) if channel_bad else ''}")
     nav_bad = check_osc_settings_navigation()
     print(f"{'FAIL' if nav_bad else 'ok  '} settings-osc-navigation"
           f"{': ' + '; '.join(nav_bad) if nav_bad else ''}")
@@ -235,8 +277,9 @@ def main():
           f"{'compared' if SIM_JS.exists() else 'NOT BUILT, not compared'}; "
           f"MENU checks {'pass' if not menu_failed else 'FAIL'}; "
           f"power checks {'pass' if not power_bad else 'FAIL'}; "
+          f"channel checks {'pass' if not channel_bad else 'FAIL'}; "
           f"settings navigation {'pass' if not nav_bad else 'FAIL'}")
-    return bool(failed or menu_failed or power_bad or nav_bad)
+    return bool(failed or menu_failed or power_bad or channel_bad or nav_bad)
 
 
 if __name__ == "__main__":

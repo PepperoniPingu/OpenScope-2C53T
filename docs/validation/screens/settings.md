@@ -25,10 +25,10 @@ predicted defects ([findings.md](../findings.md)).
 
 | ID | Do | Expect | Result | Note |
 |---|---|---|---|---|
-| SE-10 | OK on Oscilloscope Settings | Rows: CH1 Coupling, CH1 Probe, CH1 20M Limit, CH2 ×3, Softkeys | | |
-| SE-11 | Change CH1 Coupling and Probe, then MENU, MENU to Scope | The Scope info bar and popups agree with what you set | | |
-| SE-12 | 20M Limit | Shows `n/a`; pressing OK changes nothing. Is "n/a" clear enough? | | |
-| SE-13 | Softkeys: DOWN to it, LEFT/RIGHT | The row is visible and its value cycles | | |
+| SE-10 | OK on Oscilloscope Settings | Row: Softkeys | | |
+| SE-11 | Softkeys: OK | The value cycles Always → Auto-hide → Off and the bar behavior agrees | | |
+| SE-12 | Softkeys: LEFT/RIGHT | The row remains selected and its value cycles | | |
+| SE-13 | Trigger Mode and Trigger Edge | Not present here; use the Scope softkey Trigger menu | | |
 
 ## 3. Math / Persist
 

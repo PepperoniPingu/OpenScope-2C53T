@@ -3,7 +3,7 @@
  *
  * Multi-level navigable menu system:
  *   depth 0: Top-level settings (7 items)
- *   depth 1: Oscilloscope settings sub-menu (CH1/CH2/trigger config)
+ *   depth 1: Oscilloscope settings sub-menu (softkey bar behavior)
  *   depth 2: About screen (device info)
  */
 
@@ -12,7 +12,6 @@
 #include "font.h"
 #include "theme.h"
 #include "watchdog.h"
-#include "scope_state.h"
 #include "scope_layout.h"
 #include "math_channel.h"
 #include "component_test.h"
@@ -166,7 +165,6 @@ static void draw_settings_top(void)
 static void draw_settings_osc(void)
 {
     const theme_t *th = theme_get();
-    const scope_state_t *ss = scope_state_get();
 
     lcd_fill_rect(0, 16, LCD_WIDTH, LCD_HEIGHT - 32, th->background);
 
@@ -175,22 +173,6 @@ static void draw_settings_osc(void)
     int scroll = 0;
     if (settings_sub_selected >= MENU_VISIBLE)
         scroll = settings_sub_selected - MENU_VISIBLE + 1;
-
-    /* CH1 section */
-    draw_menu_item(SETTINGS_OSC_CH1_COUPLING, scroll, settings_sub_selected,
-                   "CH1 Coupling", coupling_labels[ss->ch1.coupling], th);
-    draw_menu_item(SETTINGS_OSC_CH1_PROBE, scroll, settings_sub_selected,
-                   "CH1 Probe", probe_labels[ss->ch1.probe], th);
-    draw_menu_item(SETTINGS_OSC_CH1_20M_LIMIT, scroll, settings_sub_selected,
-                   "CH1 20M Limit", "n/a", th);   /* no hardware path known (EXP-70) */
-
-    /* CH2 section */
-    draw_menu_item(SETTINGS_OSC_CH2_COUPLING, scroll, settings_sub_selected,
-                   "CH2 Coupling", coupling_labels[ss->ch2.coupling], th);
-    draw_menu_item(SETTINGS_OSC_CH2_PROBE, scroll, settings_sub_selected,
-                   "CH2 Probe", probe_labels[ss->ch2.probe], th);
-    draw_menu_item(SETTINGS_OSC_CH2_20M_LIMIT, scroll, settings_sub_selected,
-                   "CH2 20M Limit", "n/a", th);   /* no hardware path known (EXP-70) */
 
     draw_menu_item(SETTINGS_OSC_SOFTKEYS, scroll, settings_sub_selected,
                    "Softkeys", scope_bars_mode_name(), th);

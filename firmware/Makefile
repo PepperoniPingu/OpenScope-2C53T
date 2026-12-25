@@ -884,9 +884,10 @@ $(BUILD_DIR)/test_shmem_layout_cmsis: tests/test_shmem_layout.c src/dsp/shared_m
 # Real tables, bar component, scope state and fonts; hardware actions stubbed.
 $(BUILD_DIR)/test_scope_softkey: tests/test_scope_softkey.c src/ui/scope_softkey.c src/ui/scope_softkey.h \
                                  src/ui/scope_strip.c src/ui/scope_strip.h src/ui/softkey.c src/ui/softkey.h src/ui/scope_state.c src/ui/theme.c \
+                                 src/dsp/trig_level.c src/dsp/trig_level.h \
                                  src/fonts/font.c src/fonts/font_small.c src/fonts/font_medium.c | $(BUILD_DIR)
 	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -DFEATURE_FFT -Isrc/ui -Isrc/fonts -Isrc/drivers -Isrc/dsp \
-		$< src/ui/scope_softkey.c src/ui/scope_strip.c src/ui/softkey.c src/ui/scope_state.c src/ui/scope_layout.c src/ui/theme.c \
+		$< src/ui/scope_softkey.c src/ui/scope_strip.c src/ui/softkey.c src/ui/scope_state.c src/ui/scope_layout.c src/ui/theme.c src/dsp/trig_level.c \
 		src/fonts/font.c src/fonts/font_small.c src/fonts/font_medium.c -lm -o $@
 
 .PHONY: test-scope-softkey

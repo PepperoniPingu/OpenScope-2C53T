@@ -1,6 +1,7 @@
 /* See trig_level.h. */
 #include "trig_level.h"
 #include "../ui/scope_geom.h"
+#include <stdio.h>
 
 #define HELD_MS   250u      /* key repeats come every 150 ms */
 #define STEP_MAX  (8 * 16)
@@ -28,6 +29,40 @@ void trig_level_split(int32_t q4, int16_t *rows, uint8_t *fine)
 }
 
 uint8_t trig_level_code(int32_t q4) { return (uint8_t)((clamp_q4(q4) + 15) >> 4); }
+
+static void format_signed_volts(char *out, size_t n, float v)
+{
+    const bool negative = v <= -0.0005f;
+    const float a = v < 0.0f ? -v : v;
+    const char *sign = negative ? "-" : "";
+    if (a < 0.9995f) {
+        snprintf(out, n, "%s%umV", sign, (unsigned)(a * 1000.0f + 0.5f));
+    } else if (a < 9.995f) {
+        const unsigned c = (unsigned)(a * 100.0f + 0.5f);
+        snprintf(out, n, "%s%u.%02uV", sign, c / 100u, c % 100u);
+    } else if (a < 99.95f) {
+        const unsigned d = (unsigned)(a * 10.0f + 0.5f);
+        snprintf(out, n, "%s%u.%uV", sign, d / 10u, d % 10u);
+    } else {
+        snprintf(out, n, "%s%uV", sign, (unsigned)(a + 0.5f));
+    }
+}
+
+void trig_level_format(char *out, size_t n, int32_t q4, bool have_zero,
+                       float zero_q4, float volts_per_count)
+{
+    if (out == NULL || n == 0u) return;
+    if (!have_zero || !(volts_per_count > 0.0f)) {
+        snprintf(out, n, "--");
+        return;
+    }
+    const float v = ((float)q4 - zero_q4) * volts_per_count / 16.0f;
+    if (!(v > -1000000.0f && v < 1000000.0f)) {
+        snprintf(out, n, "--");
+        return;
+    }
+    format_signed_volts(out, n, v);
+}
 
 int32_t trig_level_step(trig_level_run_t *run, int32_t q4, int dir, bool fine, uint32_t now_ms)
 {

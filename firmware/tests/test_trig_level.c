@@ -1,5 +1,6 @@
 /* Trigger level arithmetic (src/dsp/trig_level.c). Run: make test-trig-level */
 #include <stdio.h>
+#include <string.h>
 #include "trig_level.h"
 #include "../ui/scope_geom.h"
 
@@ -51,6 +52,23 @@ int main(void)
         CHECK(trig_level_step(&run, TRIG_LEVEL_Q4_MAX, +1, fine, t + 9000) == TRIG_LEVEL_Q4_MAX, "stops at the top");
         CHECK(trig_level_step(&run, TRIG_LEVEL_Q4_MIN, -1, fine, t + 18000) == TRIG_LEVEL_Q4_MIN, "stops at the bottom");
     }
+    char text[32];
+    trig_level_format(text, sizeof text, 2048, false, 0.0f, 0.1f);
+    CHECK(strcmp(text, "--") == 0, "no absolute zero must not show raw counts as volts: %s", text);
+    trig_level_format(text, sizeof text, 2048, true, 2048.0f, 0.1f);
+    CHECK(strcmp(text, "0mV") == 0, "zero level: %s", text);
+    trig_level_format(text, sizeof text, 2052, true, 2048.0f, 0.1f);
+    CHECK(strcmp(text, "25mV") == 0, "fractional level: %s", text);
+    trig_level_format(text, sizeof text, 2064, true, 2048.0f, 1.0f);
+    CHECK(strcmp(text, "1.00V") == 0, "positive voltage: %s", text);
+    trig_level_format(text, sizeof text, 2032, true, 2048.0f, 1.0f);
+    CHECK(strcmp(text, "-1.00V") == 0, "negative voltage: %s", text);
+    trig_level_format(text, sizeof text, 2208, true, 2048.0f, 1.0f);
+    CHECK(strcmp(text, "10.0V") == 0, "ten volts: %s", text);
+    trig_level_format(text, sizeof text, 3648, true, 2048.0f, 1.0f);
+    CHECK(strcmp(text, "100V") == 0, "hundred volts: %s", text);
+    trig_level_format(text, sizeof text, 2048, true, 2048.0f, 0.0f);
+    CHECK(strcmp(text, "--") == 0, "missing scale must not invent volts: %s", text);
     printf("test_trig_level: %s\n", fails ? "FAILED" : "PASS");
     return fails != 0;
 }

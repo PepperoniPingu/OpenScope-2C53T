@@ -4,9 +4,10 @@
  * WHAT THIS IS
  * ------------
  * One number per (channel, range): how many millivolts at the probe tip one
- * ADC count is worth. Everything vertical the instrument claims — Vpp, Vrms,
- * the volts/div in the status bar, cursor deltas — is that number times a
- * count. There is nothing else in the vertical path.
+ * ADC count is worth. Calibrated measurements — Vpp, Vrms, true-scale
+ * volts/div and cursor deltas — are that number times a count. The status bar
+ * and adjustment popups instead use nominal 1-2-5 range labels, with the probe
+ * factor applied but no gain-table value.
  *
  * WHERE THE NUMBERS COME FROM
  * ---------------------------
@@ -43,8 +44,8 @@
  *                ranges 5-7 on bench unit #1 by three methods and against a
  *                second unit and rig (Stlkv). A MEASURED row is now one well
  *                fitted unit at least, not necessarily two.
- *   PROVISIONAL  ranges 8-9. One unit at usable resolution. The label carries
- *                a leading '~'.
+ *   PROVISIONAL  ranges 8-9. One unit at usable resolution. The calibrated
+ *                diagnostic label carries a leading '~'.
  *   NONE         no range at present. Kept for out-of-domain arguments and
  *                for any future range without a number.
  *
@@ -186,28 +187,24 @@ int scope_cal_true_scale_ok(uint8_t ch, uint8_t range_idx);
 
 /*
  * Volts per screen division, derived from the measured gain and the
- * renderer's counts-per-division. This is the number the status bar should
- * show, because it is the number the grid actually means. Returns 0.0f when
- * uncalibrated.
+ * renderer's counts-per-division. True-scale rendering uses this value.
+ * Returns 0.0f when uncalibrated.
  */
 float scope_cal_volts_per_div(uint8_t ch, uint8_t range_idx);
 
-/*
- * Status-bar label for a range, e.g. "1.37V", "699mV", "~8.9V" (provisional,
- * leading tilde) or "--" (uncalibrated). Always NUL-terminated. Writes at
- * most `n` bytes; 8 is enough for every entry.
- *
- * Deriving the label from the measurement is deliberate. The nominal
- * vdiv_table labels ("5mV" ... "5V") were never derived from anything: on the
- * three ranges we trust they are out by 2.7x to 3.5x, so a range labelled
- * "2V" was showing a 2.8 V division. A label the instrument cannot support is
- * the same class of defect as an invented measurement.
- */
+/* Calibrated label for diagnostics, e.g. "1.37V", "699mV", "~8.9V"
+ * (provisional, leading tilde) or "--" (uncalibrated). Always NUL-terminated.
+ * Writes at most `n` bytes; 8 is enough for every entry. */
 void scope_cal_range_label(uint8_t ch, uint8_t range_idx, char *out, uint32_t n);
 
-/* The same label at the BNC, ignoring the probe factor: for the calibration
- * dump (`fpga scope cal`), whose table must not change with a UI setting
- * (EXP-70 addendum: the first probe build moved that column). */
+/* Nominal 1-2-5 label for the existing frontend range index, for the status
+ * bar and adjustment popups. The gain table is not consulted; the probe factor
+ * still scales the readout at the probe tip. Invalid channel/range returns "--". */
+void scope_nominal_range_label(uint8_t ch, uint8_t range_idx, char *out, uint32_t n);
+
+/* The calibrated label at the BNC, ignoring the probe factor: for the
+ * calibration dump (`fpga scope cal`), whose table must not change with a UI
+ * setting (EXP-70 addendum: the first probe build moved that column). */
 void scope_cal_range_label_bnc(uint8_t ch, uint8_t range_idx, char *out, uint32_t n);
 
 #ifdef __cplusplus

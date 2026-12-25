@@ -148,8 +148,9 @@ typedef struct {
      * is scaled from its own min/max to fill the band, so the grid is a
      * position reference, not a volts reference. true = TRUE SCALE: the trace
      * is drawn at a FIXED SCOPE_CAL_COUNTS_PER_DIV counts per division, so one
-     * grid division means exactly the volts/div the status bar prints — but
-     * only on ranges scope_cal calls usable; a NONE range always autofits.
+     * grid division means exactly the calibrated volts/div — but only on ranges
+     * scope_cal calls usable; a NONE range always autofits. Status-bar labels
+     * are nominal frontend ranges and are not the true-scale measurement.
      *
      * Off by default because true scale needs the baseline centred (DAC1/PA4
      * for CH1, TMR13/PA6 for CH2, via `fpga scope center`); uncentred, a

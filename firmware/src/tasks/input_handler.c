@@ -670,12 +670,10 @@ static void input_power_off(void) __attribute__((noreturn));
 static void input_power_off(void)
 {
     const theme_t *th = theme_get();
-    const uint16_t bg = 0x0010;     /* the POWER countdown's background */
+    ui_popup_line_t line = { "Goodbye!", &font_large, th->success };
 
     ui_modal_active = true;
-    lcd_fill_rect(60, 80, 200, 80, bg);
-    font_draw_string_center(160, 110, "Goodbye!",
-                            th->success, bg, &font_large);
+    ui_popup_draw(&line, 1, 200, 80);
     vTaskDelay(pdMS_TO_TICKS(500));
 
     /* Last chance to persist: an orderly power-off is the one place we
@@ -712,14 +710,14 @@ static void auto_off_hand_back(QueueHandle_t dq)
 static void auto_off_draw(uint32_t secs)
 {
     const theme_t *th = theme_get();
-    const uint16_t bg = 0x0010;     /* the POWER countdown's background */
     char num[8];
     snprintf(num, sizeof(num), "%lu", (unsigned long)secs);
-    lcd_fill_rect(60, 80, 200, 80, bg);
-    font_draw_string_center(160, 86, "Auto power-off", th->warning, bg, &font_medium);
-    font_draw_string_center(160, 108, num, th->text_primary, bg, &font_large);
-    font_draw_string_center(160, 142, "Press any key to stay on",
-                            th->text_secondary, bg, &font_small);
+    ui_popup_line_t lines[] = {
+        { "Auto power-off", &font_medium, th->warning },
+        { num, &font_large, th->text_primary },
+        { "Press any key to stay on", &font_small, th->text_secondary },
+    };
+    ui_popup_draw(lines, 3, 200, 80);
 }
 
 bool input_auto_off_activity(QueueHandle_t dq)
@@ -1401,7 +1399,6 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
     case BTN_POWER:
         {
             const theme_t *th = theme_get();
-            uint16_t bg = 0x0010;  /* dark background */
 
             /* MENU + POWER → clean handoff to the factory IAP bootloader.
              * The FNIRSI bootloader at 0x08000000 checks the MENU key at
@@ -1433,11 +1430,11 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
              * frame that slipped past the modal claim heals within 1 s. */
             for (int countdown = 3; countdown > 0; countdown--) {
                 char digit[2] = { '0' + countdown, '\0' };
-                lcd_fill_rect(60, 80, 200, 80, bg);
-                font_draw_string_center(160, 88, "Hold to power off",
-                                        th->warning, bg, &font_medium);
-                font_draw_string_center(160, 115, digit,
-                                        th->text_primary, bg, &font_large);
+                ui_popup_line_t lines[] = {
+                    { "Hold to power off", &font_medium, th->warning },
+                    { digit, &font_large, th->text_primary },
+                };
+                ui_popup_draw(lines, 2, 200, 80);
 
                 /* Wait 1 second, polling button every 50ms */
                 for (int i = 0; i < 20; i++) {

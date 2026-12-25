@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "popup_ui.h"
+
 /* ═══════════════════════════════════════════════════════════════════
  * Enums (shared between main.c tasks and UI drawing code)
  * ═══════════════════════════════════════════════════════════════════ */

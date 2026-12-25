@@ -91,6 +91,20 @@ EXPORT void  sim_redraw(void)
     xQueueSend(xDisplayQueue, &cmd, 0);
 }
 
+EXPORT void sim_set_theme(int id)
+{
+    if (id >= 0 && id < THEME_COUNT) theme_set((theme_id_t)id);
+    sim_redraw();
+}
+EXPORT void sim_set_usb(int connected) { sim_hw_set_usb(connected); }
+EXPORT void sim_set_translation(const char *en, const char *tr)
+{
+    sim_text_clear(1);
+    sim_text_add(en, tr);
+    sim_redraw();
+}
+EXPORT void sim_advance_time(int ms) { sim_rtos_advance(ms); }
+
 static uint8_t rgba[LCD_HEIGHT * LCD_WIDTH * 4];
 EXPORT const uint8_t *sim_frame(void)   /* 320x240 RGBA */
 {

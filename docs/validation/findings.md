@@ -36,7 +36,7 @@ runs come in.
 
 | # | Sev | Finding | Conf | Where |
 |---|---|---|---|---|
-| F14 | S2 | **Trigger Edge row is never drawn** in Oscilloscope Settings: 8 rows, 7 fit, no scrolling. Changeable blind. | read | `settings_ui.c:56, 63, 184-185` |
+| F14 | S2 | **Fixed:** the duplicate Trigger Mode/Trigger Edge rows are removed from Oscilloscope Settings; mode and slope/edge remain available through the Scope softkey Trigger menu. | fixed | `settings_ui.c`, `scope_softkey.c` |
 | F15 | S2 | Popups render only in the scope Time view. Meter AUTO's "AUTO DMM/CANCEL/ERR" and SAVE's message elsewhere are invisible, then appear stale on the next Time view. A pending popup in FFT views forces 20 Hz full redraws. | read / predicted | `scope_ui.c:104-119, 750-777`; `main.c:695` |
 | F16 | S2 | Cursor readouts (dt, 1/dt, dV) are probably painted over by the measurement badges | predicted | `scope_ui.c:1517-1593` vs layer 10 at `2242` |
 | F17 | S3 | Labels inside the live trace area (`CH1`, `SPI3:`, Auto/Trig'd, trigger arrow, ground markers, MATH) vanish on the next live frame | predicted | `scope_ui.c:2299-2302, 2384-2468` |

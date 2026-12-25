@@ -172,35 +172,27 @@ static void draw_settings_osc(void)
 
     draw_page_title("Oscilloscope", th);
 
-    /* 7 rows fit. Until 2026-12-18 this list did not scroll, and its 8th
-     * row (Trigger Edge) could be selected but never seen. */
     int scroll = 0;
     if (settings_sub_selected >= MENU_VISIBLE)
         scroll = settings_sub_selected - MENU_VISIBLE + 1;
 
     /* CH1 section */
-    draw_menu_item(0, scroll, settings_sub_selected,
+    draw_menu_item(SETTINGS_OSC_CH1_COUPLING, scroll, settings_sub_selected,
                    "CH1 Coupling", coupling_labels[ss->ch1.coupling], th);
-    draw_menu_item(1, scroll, settings_sub_selected,
+    draw_menu_item(SETTINGS_OSC_CH1_PROBE, scroll, settings_sub_selected,
                    "CH1 Probe", probe_labels[ss->ch1.probe], th);
-    draw_menu_item(2, scroll, settings_sub_selected,
+    draw_menu_item(SETTINGS_OSC_CH1_20M_LIMIT, scroll, settings_sub_selected,
                    "CH1 20M Limit", "n/a", th);   /* no hardware path known (EXP-70) */
 
     /* CH2 section */
-    draw_menu_item(3, scroll, settings_sub_selected,
+    draw_menu_item(SETTINGS_OSC_CH2_COUPLING, scroll, settings_sub_selected,
                    "CH2 Coupling", coupling_labels[ss->ch2.coupling], th);
-    draw_menu_item(4, scroll, settings_sub_selected,
+    draw_menu_item(SETTINGS_OSC_CH2_PROBE, scroll, settings_sub_selected,
                    "CH2 Probe", probe_labels[ss->ch2.probe], th);
-    draw_menu_item(5, scroll, settings_sub_selected,
+    draw_menu_item(SETTINGS_OSC_CH2_20M_LIMIT, scroll, settings_sub_selected,
                    "CH2 20M Limit", "n/a", th);   /* no hardware path known (EXP-70) */
 
-    /* Trigger section */
-    draw_menu_item(6, scroll, settings_sub_selected,
-                   "Trigger Mode", trigger_mode_labels[ss->trigger.mode], th);
-    draw_menu_item(7, scroll, settings_sub_selected,
-                   "Trigger Edge", trigger_edge_labels[ss->trigger.edge], th);
-
-    draw_menu_item(8, scroll, settings_sub_selected,
+    draw_menu_item(SETTINGS_OSC_SOFTKEYS, scroll, settings_sub_selected,
                    "Softkeys", scope_bars_mode_name(), th);
 }
 

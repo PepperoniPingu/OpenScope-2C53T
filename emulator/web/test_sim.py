@@ -149,6 +149,68 @@ def check_menu(tmp):
     return failed
 
 
+def screen_texts(keys):
+    r = run([SHOTS, "texts", *keys])
+    blocks = [block for block in r.stdout.split("\n\n") if block.strip()]
+    if not blocks:
+        raise RuntimeError("simulator returned no text")
+    return [json.loads(line) for line in blocks[-1].splitlines() if line.strip()]
+
+
+def selected_row(rows):
+    markers = [row for row in rows if row.get("en") == ">"]
+    if len(markers) != 1:
+        return None
+    marker = markers[0]
+    row = sorted((row for row in rows
+                  if row["y"] == marker["y"] and row["x"] > marker["x"]),
+                 key=lambda row: row["x"])
+    if not row:
+        return None
+    return marker, row[0]["en"], row[1]["en"] if len(row) > 1 else None
+
+
+def check_osc_settings_navigation():
+    keys = ["menu_hold", "ok"]
+    seen_states = set()
+    softkeys = None
+    bad = []
+    try:
+        while True:
+            rows = screen_texts(keys)
+            labels = {row.get("en") for row in rows}
+            for label in ("Trigger Mode", "Trigger Edge"):
+                if label in labels:
+                    bad.append(f"{label} is still drawn")
+            selected = selected_row(rows)
+            if selected is None:
+                bad.append("could not identify the selected menu row")
+                break
+            marker, label, value = selected
+            state = (marker["x"], marker["y"], label)
+            if state in seen_states:
+                break
+            seen_states.add(state)
+            if label == "Softkeys" and softkeys is None:
+                softkeys = (list(keys), value)
+            keys.append("down")
+        if softkeys is None:
+            bad.append("Softkeys row is not reachable")
+        else:
+            path, before = softkeys
+            after = selected_row(screen_texts(path + ["right"]))
+            if after is None or after[1] != "Softkeys":
+                bad.append("Softkeys selection did not survive RIGHT")
+            elif after[2] == before:
+                bad.append("RIGHT did not change the Softkeys value")
+            after_ok = selected_row(screen_texts(path + ["ok"]))
+            if after_ok is None or after_ok[1] != "Softkeys" or after_ok[2] == before:
+                bad.append("OK did not change the Softkeys value")
+    except (RuntimeError, subprocess.TimeoutExpired, AssertionError, KeyError, json.JSONDecodeError) as e:
+        bad.append(str(e))
+    return bad
+
+
 def main():
     screens = json.loads((HERE / "screens.json").read_text())
     failed, seen = 0, {}
@@ -166,11 +228,15 @@ def main():
             power_bad = [str(e)]
         print(f"{'FAIL' if power_bad else 'ok  '} power-popups"
               f"{': ' + '; '.join(power_bad) if power_bad else ''}")
+    nav_bad = check_osc_settings_navigation()
+    print(f"{'FAIL' if nav_bad else 'ok  '} settings-osc-navigation"
+          f"{': ' + '; '.join(nav_bad) if nav_bad else ''}")
     print(f"{len(screens) - failed}/{len(screens)} screens pass; browser build "
           f"{'compared' if SIM_JS.exists() else 'NOT BUILT, not compared'}; "
           f"MENU checks {'pass' if not menu_failed else 'FAIL'}; "
-          f"power checks {'pass' if not power_bad else 'FAIL'}")
-    return bool(failed or menu_failed or power_bad)
+          f"power checks {'pass' if not power_bad else 'FAIL'}; "
+          f"settings navigation {'pass' if not nav_bad else 'FAIL'}")
+    return bool(failed or menu_failed or power_bad or nav_bad)
 
 
 if __name__ == "__main__":

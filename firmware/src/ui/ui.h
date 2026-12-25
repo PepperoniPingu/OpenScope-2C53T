@@ -126,7 +126,18 @@ extern volatile uint8_t       math_op;        /* math_op_t cast */
 extern volatile bool          persist_enabled;
 
 #define SETTINGS_ITEM_COUNT     12
-#define SETTINGS_OSC_ITEM_COUNT 9
+
+typedef enum {
+    SETTINGS_OSC_CH1_COUPLING = 0,
+    SETTINGS_OSC_CH1_PROBE,
+    SETTINGS_OSC_CH1_20M_LIMIT,
+    SETTINGS_OSC_CH2_COUPLING,
+    SETTINGS_OSC_CH2_PROBE,
+    SETTINGS_OSC_CH2_20M_LIMIT,
+    SETTINGS_OSC_SOFTKEYS,
+    SETTINGS_OSC_ITEM_COUNT
+} settings_osc_item_t;
+
 #define SETTINGS_ABOUT_LINES    5
 #define METER_SUBMODE_COUNT     11
 /* Meter views (softkey UI, 2026-10-06), cycled by the View softkey (PRM):

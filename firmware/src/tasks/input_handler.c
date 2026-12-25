@@ -15,6 +15,7 @@
 #include "../ui/scope_mask.h"
 #include "input_handler.h"
 #include "ui.h"
+#include "popup_ui.h"
 #include "softkey.h"
 #include "scope_softkey.h"
 #include "scope_strip.h"

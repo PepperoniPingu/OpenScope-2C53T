@@ -64,16 +64,16 @@ static void test_existing_position_normalizes(void)
 
 static void test_fixed_scale(void)
 {
-    /* A 32-count step is one division (21 px on the 168 px plot). */
+    /* A 25-count step is one division (21 px on the 168 px plot). */
     CHECK(scope_fixed_y_unclamped(128 * 256, 128 * 256, 18, 186, 168) == 102,
           "fixed centre must stay at the band midpoint");
-    CHECK(scope_fixed_y_unclamped(160 * 256, 128 * 256, 18, 186, 168) == 81,
-          "+32 counts must move up one division");
-    CHECK(scope_fixed_y_unclamped(96 * 256, 128 * 256, 18, 186, 168) == 123,
-          "-32 counts must move down one division");
-    CHECK(scope_fixed_y_unclamped(160 * 256, 128 * 256, 18, 101, 168) == 38,
+    CHECK(scope_fixed_y_unclamped(153 * 256, 128 * 256, 18, 186, 168) == 81,
+          "+25 counts must move up one division");
+    CHECK(scope_fixed_y_unclamped(103 * 256, 128 * 256, 18, 186, 168) == 123,
+          "-25 counts must move down one division");
+    CHECK(scope_fixed_y_unclamped(153 * 256, 128 * 256, 18, 101, 168) == 38,
           "split bands must retain the full-plot volts/div slope");
-    CHECK(scope_fixed_counts_per_pixel(168) == 256.0f / 168.0f,
+    CHECK(scope_fixed_counts_per_pixel(168) == 200.0f / 168.0f,
           "cursor inverse must use the fixed plot slope");
 }
 

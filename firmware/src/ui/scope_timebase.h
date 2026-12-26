@@ -80,9 +80,9 @@
  *
  * SECONDS PER DIVISION IS A PROPERTY OF OUR RENDERER, NOT OF THE HARDWARE
  * -----------------------------------------------------------------------
- * scope_ui.c draws one sample per screen column and rules a vertical grid line
- * every 32 px, so a division is 32 samples and s/div = 32/fs. That is what our
- * grid means, and the label must say so.
+ * scope_ui.c uses a 32 px horizontal grid pitch and interpolates to 25 samples
+ * per division for the standard timebase settings. The label and the renderer
+ * therefore use the same s/div = 25/fs mapping.
  *
  * Worth recording, because it is a genuinely different situation from the
  * volts case: the nominal `timebase_table` labels ("5ns" ... "20ms") are a
@@ -121,10 +121,11 @@ extern "C" {
 
 /*
  * Samples per screen division — set by the renderer, not the hardware.
- * scope_ui.c: one sample per column, vertical grid every 32 px.
- * scope_ui.c carries a compile-time assertion tying this to its geometry.
+ * scope_ui.c: 32 px horizontal grid pitch, with interpolation to 25 samples
+ * per division for the standard timebase settings.
  */
-#define SCOPE_TIMEBASE_SAMPLES_PER_DIV   32.0f
+#define SCOPE_TIMEBASE_SAMPLES_PER_DIV   25.0f
+#define SCOPE_HORIZONTAL_GRID_PX         32.0f
 
 typedef enum {
     SCOPE_TB_NONE = 0,      /* no rate — caller must fall back to samples */
@@ -144,6 +145,10 @@ float scope_timebase_seconds_per_sample(uint8_t code);
 /* Seconds per screen division, derived from the rate and the renderer's
  * samples-per-division. 0.0f when unknown. */
 float scope_timebase_seconds_per_div(uint8_t code);
+
+/* Samples per standard time/division and per screen pixel. */
+float scope_timebase_samples_per_div(uint8_t code);
+float scope_timebase_samples_per_pixel(uint8_t code);
 
 /*
  * Status-bar label, e.g. "2.15ms", "~213us" (provisional, leading tilde) or

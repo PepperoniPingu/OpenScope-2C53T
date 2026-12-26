@@ -47,9 +47,7 @@ static scope_cursor_conf_t conf_from_tb(scope_tb_tier_t t)
 
 scope_cursor_reading_t scope_cursor_delta_t(uint8_t tb_code, int32_t dx_px)
 {
-    /* Exact, and true whether or not a rate exists: the plot draws one sample
-     * per column. */
-    const float samples = (float)dx_px * SCOPE_CURSOR_SAMPLES_PER_PIXEL;
+    const float samples = (float)dx_px * scope_timebase_samples_per_pixel(tb_code);
 
     const float fs = scope_timebase_sample_rate(tb_code);
     if (fs <= 0.0f) {
@@ -79,7 +77,7 @@ scope_cursor_reading_t scope_cursor_one_over_dt(uint8_t tb_code, int32_t dx_px)
         return make(SCOPE_CURSOR_UNIT_NONE, SCOPE_CURSOR_RAW, 0.0f);
     }
 
-    const float dt = ((float)adx * SCOPE_CURSOR_SAMPLES_PER_PIXEL) / fs;
+    const float dt = ((float)adx * scope_timebase_samples_per_pixel(tb_code)) / fs;
     return make(SCOPE_CURSOR_UNIT_HERTZ,
                 conf_from_tb(scope_timebase_get_tier(tb_code)),
                 1.0f / dt);

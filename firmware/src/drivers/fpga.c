@@ -35,6 +35,7 @@
 #include "../dsp/trig_level.h"
 #include "../ui/ui.h"
 #include "../ui/scope_state.h"
+#include "../ui/scope_factory_cal.h"
 #include "../ui/scope_timebase.h"
 #include "../ui/scope_mask.h"
 #include "../ui/meter_voltage_wave.h"
@@ -1782,6 +1783,44 @@ static uint8_t fpga_routing_mask(const scope_state_t *ss)
     return (c1 && c2) ? 3u : (c2 ? 2u : 1u);
 }
 
+/* Apply the factory midpoint (stock vertical position 0) to one channel.
+ * Invalid factory data leaves the previous reference untouched. */
+static bool fpga_apply_centered_offset(uint8_t ch, uint8_t range_idx)
+{
+    const scope_state_t *ss = scope_state_get();
+    if (ss == NULL || ch > 1u) return false;
+    if (range_idx >= VDIV_COUNT) range_idx = VDIV_COUNT - 1u;
+
+    const uint8_t channels_on = (uint8_t)((ss->ch1.enabled ? 1u : 0u) |
+                                          (ss->ch2.enabled ? 2u : 0u));
+    uint16_t dac;
+    if (!scope_factory_cal_centered_dac(scope_factory_cal_page(),
+                                        (uint8_t)(ch + 1u),
+                                        fpga_acq_rate_idx_get(), channels_on,
+                                        range_idx, &dac)) {
+        return false;
+    }
+
+    if (ch == 0u) {
+        scope_trigger_dac_raw(dac);
+    } else {
+#if FPGA_CH2_TRIGGER
+        scope_trigger_ch2_raw(dac);
+#else
+        return false;
+#endif
+    }
+    return true;
+}
+
+static void fpga_apply_centered_offsets(void)
+{
+    const scope_state_t *ss = scope_state_get();
+    if (ss == NULL) return;
+    (void)fpga_apply_centered_offset(0u, ss->ch1.vdiv_idx);
+    (void)fpga_apply_centered_offset(1u, ss->ch2.vdiv_idx);
+}
+
 /* Apply BOTH channels from their own volts/div indices. */
 static void fpga_set_scope_frontend_ranges(const scope_state_t *ss)
 {
@@ -3416,6 +3455,7 @@ void fpga_set_channel_mask(uint8_t mask)
 void fpga_apply_channel_routing(void)
 {
     fpga_set_channel_mask(fpga_routing_mask(scope_state_get()));
+    fpga_apply_centered_offsets();  /* channel mask can select another bank */
 }
 
 const char *fpga_channel_routing_read(void)
@@ -3995,6 +4035,7 @@ bool fpga_apply_timebase(uint8_t code)
         return false;
     fpga_scope_write_reg(0x01, code);
     acq_rate_idx = code;
+    fpga_apply_centered_offsets();  /* timebase can select another cal bank */
     acq_reprime_req = true;
     fpga_acq_resume();
     return true;
@@ -4075,15 +4116,15 @@ bool fpga_apply_trigger_source(uint8_t src)
  * i.e. a confidently wrong voltage. Relay writes are plain GPIO — no SPI3
  * frame — so no acq park is needed here.
  *
- * NOTE this drives the RELAYS only. The new range's vertical-offset
- * operating point is wherever DAC1 (CH1) / TMR13 (CH2) last left it, so the
- * trace can sit off-centre or clip until a re-center (`fpga scope center`).
- * Gain quantities (Vpp/Vrms) are offset-independent short of clipping. */
+ * Apply the range relays and that range's factory-centered vertical offset.
+ * Raw diagnostic range changes use fpga_scope_set_range_diag_ch() directly and
+ * deliberately leave the offset alone for calibration sweeps. */
 bool fpga_apply_vdiv(uint8_t ch, uint8_t idx)
 {
     if ((ch != 1u && ch != 2u) || idx >= VDIV_COUNT)
         return false;
     fpga_scope_set_range_diag_ch((uint8_t)(ch - 1u), idx);
+    (void)fpga_apply_centered_offset((uint8_t)(ch - 1u), idx);
     return true;
 }
 
@@ -4750,11 +4791,13 @@ static void fpga_warmtest_acq_task(void *pv)
             fpga.spi3_total_timeouts++;    /* rejected frame — shows in TO: */
             /* Dry-spell recovery only: after a run of rejected reads (a dead
              * bus / dropped reference, not the normal free-run path), restore
-             * DAC1 to mid so a lost vertical reference cannot silently freeze
-             * capture. Rare by construction, so it does not fight the UI
-             * vertical-position control the way a per-poll re-arm would. */
+             * DAC1 to its factory-centered value so a lost vertical reference
+             * cannot silently freeze capture. Rare by construction, so it does
+             * not fight the UI position control like a per-poll re-arm would. */
             if (++fpga.spi3_timeout_count >= 32) {
-                scope_trigger_dac_raw(2048);
+                const scope_state_t *ss = scope_state_get();
+                if (ss == NULL || !fpga_apply_centered_offset(0, ss->ch1.vdiv_idx))
+                    scope_trigger_dac_raw(2048);  /* invalid factory data */
                 fpga.spi3_timeout_count = 0;
             }
         }
@@ -5453,6 +5496,7 @@ void fpga_reconcile_frontend_after_arm(void)
         if (c->coupling == COUPLING_GND) c->coupling = COUPLING_DC;
         (void)fpga_apply_coupling(ch, c->coupling);
     }
+    fpga_apply_centered_offsets();
 }
 
 /* AC/DC coupling relays: PD12 = CH1, PD13 = CH2, HIGH = DC (desk sweep

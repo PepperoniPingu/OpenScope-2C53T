@@ -76,6 +76,7 @@ static void test_banks_and_channels(void)
         const uint8_t range = 2u;
         const uint16_t base = (uint16_t)(1000u + bank * 100u + range);
         float zero1 = 0.0f, zero2 = 0.0f;
+        uint16_t dac1 = 0, dac2 = 0;
         CHECK(scope_factory_cal_zero_q4(page, 1u, cases[i].timebase,
                                         cases[i].channels_on, range,
                                         (uint16_t)(base + 500u), &zero1),
@@ -88,7 +89,25 @@ static void test_banks_and_channels(void)
               "CH1 bank %u zero %f, expected 1248", bank, (double)zero1);
         CHECK(fabsf(zero2 - 1248.0f) < 0.001f,
               "CH2 bank %u zero %f, expected 1248", bank, (double)zero2);
+
+        CHECK(scope_factory_cal_centered_dac(page, 1u, cases[i].timebase,
+                                             cases[i].channels_on, range, &dac1) &&
+              scope_factory_cal_centered_dac(page, 2u, cases[i].timebase,
+                                             cases[i].channels_on, range, &dac2),
+              "centered DAC must decode for bank %u", bank);
+        CHECK(dac1 == base + 1000u && dac2 == base + 1010u,
+              "bank %u midpoint mismatch", bank);
+        CHECK(scope_factory_cal_zero_q4(page, 1u, cases[i].timebase,
+                                        cases[i].channels_on, range, dac1, &zero1) &&
+              fabsf(zero1 - 2048.0f) < 0.001f,
+              "centered bank %u must decode to position zero", bank);
     }
+
+    uint16_t dac = 0;
+    put32(page, 0x038u, 1000u, 1000u);
+    put32(page, 0x0B0u, 3001u, 3001u);
+    CHECK(scope_factory_cal_centered_dac(page, 1u, 5u, 1u, 0u, &dac) &&
+          dac == 2001u, "odd midpoint must round to nearest code");
 }
 
 static void test_refusals(void)
@@ -96,6 +115,10 @@ static void test_refusals(void)
     uint8_t page[SCOPE_FACTORY_CAL_PAGE_LEN];
     make_page(page);
     float zero = 0.0f;
+    uint16_t dac = 0;
+    CHECK(!scope_factory_cal_centered_dac(NULL, 1u, 5u, 1u, 0u, &dac) &&
+          !scope_factory_cal_centered_dac(page, 1u, 5u, 1u, 0u, NULL),
+          "centered DAC must refuse NULL page/output");
     CHECK(!scope_factory_cal_zero_q4(NULL, 1u, 5u, 1u, 0u, 2000u, &zero),
           "NULL page must refuse");
     CHECK(!scope_factory_cal_zero_q4(page, 0u, 5u, 1u, 0u, 2000u, &zero),
@@ -107,6 +130,8 @@ static void test_refusals(void)
     page[0] = 0;
     CHECK(!scope_factory_cal_zero_q4(page, 1u, 5u, 1u, 0u, 2000u, &zero),
           "invalid signature must refuse");
+    CHECK(!scope_factory_cal_centered_dac(page, 1u, 5u, 1u, 0u, &dac),
+          "invalid signature must refuse centered DAC");
     page[0] = 0x55;
     put32(page, 0x038u, 2000u, 2000u);
     put32(page, 0x0B0u, 2000u, 2000u);

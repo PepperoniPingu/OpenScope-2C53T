@@ -44,14 +44,12 @@ const uint8_t *scope_factory_cal_page(void)
 #endif
 }
 
-bool scope_factory_cal_zero_q4(const uint8_t *page, uint8_t channel,
-                               uint8_t timebase_idx, uint8_t channels_on,
-                               uint8_t range_idx, uint16_t dac_code,
-                               float *zero_q4)
+static bool cal_endpoints(const uint8_t *page, uint8_t channel,
+                          uint8_t timebase_idx, uint8_t channels_on,
+                          uint8_t range_idx, uint16_t *base, uint16_t *upper)
 {
-    if (page == NULL || zero_q4 == NULL ||
-        (channel != 1u && channel != 2u) ||
-        range_idx >= CAL_RANGE_COUNT || dac_code > CAL_DAC_MAX) {
+    if (page == NULL || base == NULL || upper == NULL ||
+        (channel != 1u && channel != 2u) || range_idx >= CAL_RANGE_COUNT) {
         return false;
     }
 
@@ -77,10 +75,24 @@ bool scope_factory_cal_zero_q4(const uint8_t *page, uint8_t channel,
     const uint32_t i = (uint32_t)bank * CAL_BANK_ENTRIES + range_idx;
     const uint32_t base_word = cal_le32(page + CAL_BASE_OFFSET + 4u * i);
     const uint32_t upper_word = cal_le32(page + CAL_UPPER_OFFSET + 4u * i);
-    const uint16_t base = cal_channel_endpoint(base_word, channel);
-    const uint16_t upper = cal_channel_endpoint(upper_word, channel);
+    const uint16_t b = cal_channel_endpoint(base_word, channel);
+    const uint16_t u = cal_channel_endpoint(upper_word, channel);
+    if (u <= b || u > CAL_DAC_MAX || b > CAL_DAC_MAX) return false;
 
-    if (upper <= base || upper > CAL_DAC_MAX || base > CAL_DAC_MAX) {
+    *base = b;
+    *upper = u;
+    return true;
+}
+
+bool scope_factory_cal_zero_q4(const uint8_t *page, uint8_t channel,
+                               uint8_t timebase_idx, uint8_t channels_on,
+                               uint8_t range_idx, uint16_t dac_code,
+                               float *zero_q4)
+{
+    uint16_t base, upper;
+    if (zero_q4 == NULL || dac_code > CAL_DAC_MAX ||
+        !cal_endpoints(page, channel, timebase_idx, channels_on, range_idx,
+                       &base, &upper)) {
         return false;
     }
 
@@ -96,5 +108,21 @@ bool scope_factory_cal_zero_q4(const uint8_t *page, uint8_t channel,
     /* Stock draws zero at sample 128 + vertical position. Convert that raw
      * ADC coordinate to the trigger's sixteenths-of-a-code representation. */
     *zero_q4 = (CAL_ADC_MID_SCALE + position) * 16.0f;
+    return true;
+}
+
+bool scope_factory_cal_centered_dac(const uint8_t *page, uint8_t channel,
+                                    uint8_t timebase_idx, uint8_t channels_on,
+                                    uint8_t range_idx, uint16_t *dac_code)
+{
+    uint16_t base, upper;
+    if (dac_code == NULL ||
+        !cal_endpoints(page, channel, timebase_idx, channels_on, range_idx,
+                       &base, &upper)) {
+        return false;
+    }
+
+    /* Round to the nearest code; position 0 is the endpoint midpoint. */
+    *dac_code = (uint16_t)(((uint32_t)base + upper + 1u) / 2u);
     return true;
 }

@@ -1256,9 +1256,9 @@ uint8_t  fpga_acq_read_br_get(void);
 uint16_t fpga_acq_pair_gap_get(void);
 
 /* Vertical sibling of fpga_apply_timebase (EXP-19): drive channel ch's
- * (1 or 2) frontend relay bank to range idx. The caller owns updating
- * scope_state's vdiv_idx, same split as the timebase pair. Returns false on
- * a bad argument; relays are then untouched. */
+ * (1 or 2) frontend relay bank to range idx and apply its factory-centered
+ * vertical offset. The caller owns updating scope_state's vdiv_idx. Returns
+ * false on a bad argument; relays are then untouched. */
 bool    fpga_apply_vdiv(uint8_t ch, uint8_t idx);
 
 /* What the boot-time timebase reconcile did: 0 = never ran (the arm path in

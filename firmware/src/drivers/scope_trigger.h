@@ -42,6 +42,8 @@ void scope_trigger_dac_raw(uint16_t code);
 
 /* Last value written to DAC1_DHR12R1 (for the debug shell echo). */
 uint16_t scope_trigger_dac_last(void);
+/* Actual offset-DAC register value used by factory-zero calibration. */
+uint16_t scope_trigger_dac_read(void);
 
 /* ── CH2 trigger reference: TMR13 CH1 PWM-DAC (ripcord contract 38) ──────────
  * CH2's comparator reference is NOT a DAC channel — it's a PWM-DAC on TMR13
@@ -60,5 +62,6 @@ void scope_trigger_ch2_init(void);
 void scope_trigger_ch2_raw(uint16_t code);   /* write TMR13_C1DT (0..4095 duty) */
 void scope_trigger_ch2_set(int range, int level);
 uint16_t scope_trigger_ch2_last(void);
+uint16_t scope_trigger_ch2_read(void);
 
 #endif /* SCOPE_TRIGGER_H */

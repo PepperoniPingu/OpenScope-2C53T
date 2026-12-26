@@ -52,6 +52,7 @@ C_SOURCES += src/dsp/trig_pos.c
 C_SOURCES += src/dsp/trig_level.c
 C_SOURCES += src/ui/scope_measure.c
 C_SOURCES += src/ui/scope_cal.c
+C_SOURCES += src/ui/scope_factory_cal.c
 C_SOURCES += src/ui/scope_timebase.c
 C_SOURCES += src/ui/scope_cursor.c
 C_SOURCES += src/ui/scope_freq.c
@@ -586,6 +587,16 @@ $(BUILD_DIR)/test_scope_cal_scaled: tests/test_scope_cal.c src/ui/scope_cal.c sr
 test-scope-cal: $(BUILD_DIR)/test_scope_cal $(BUILD_DIR)/test_scope_cal_scaled
 	$(BUILD_DIR)/test_scope_cal
 	$(BUILD_DIR)/test_scope_cal_scaled
+
+$(BUILD_DIR)/test_scope_factory_cal: tests/test_scope_factory_cal.c \
+		src/ui/scope_factory_cal.c src/ui/scope_factory_cal.h \
+		src/dsp/trig_level.c src/dsp/trig_level.h src/ui/scope_geom.h | $(BUILD_DIR)
+	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -Isrc/ui -Isrc/dsp -Isrc/drivers \
+		$< src/ui/scope_factory_cal.c src/dsp/trig_level.c -lm -o $@
+
+.PHONY: test-scope-factory-cal
+test-scope-factory-cal: $(BUILD_DIR)/test_scope_factory_cal
+	$<
 
 $(BUILD_DIR)/test_fw_loader: tests/test_fw_loader.c src/drivers/fw_loader.c src/drivers/fw_loader.h | $(BUILD_DIR)
 	$(HOST_CC) -std=gnu11 -Wall -Wextra -DFW_LOADER_HOST_TEST -Isrc/drivers $< src/drivers/fw_loader.c -o $@

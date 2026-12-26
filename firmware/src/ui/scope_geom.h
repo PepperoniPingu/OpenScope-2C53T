@@ -26,6 +26,7 @@
 #define SCOPE_GEOM_H
 
 #include "lcd.h"            /* LCD_WIDTH, LCD_HEIGHT */
+#include <stdint.h>
 
 #define SCOPE_PLOT_TOP      18                          /* below the status bar */
 #define SCOPE_STRIP_ROW_H   12                          /* font_small's height */
@@ -48,5 +49,21 @@ extern uint16_t g_scope_vis_bot;
 /* trigger.level is in rows of the SHORT plot whatever the plot is now, so a
  * level keeps its voltage (and its saved value) when the layout changes. */
 #define SCOPE_LEVEL_SPAN    (SCOPE_PLOT_BOT_SHORT - SCOPE_PLOT_TOP)
+
+/* Fixed volts/div transform. `v` and `center_q8` are in 1/256 ADC counts.
+ * The whole plot spans 256 counts, independent of the selected band height,
+ * so one grid division is 32 counts. */
+static inline int scope_fixed_y_unclamped(int v, int32_t center_q8,
+                                          int16_t y_top, int16_t y_bot,
+                                          int plot_h)
+{
+    const int y_mid = ((int)y_top + (int)y_bot) / 2;
+    return y_mid - ((v - center_q8) * plot_h) / (256 * 256);
+}
+
+static inline float scope_fixed_counts_per_pixel(int plot_h)
+{
+    return 256.0f / (float)plot_h;
+}
 
 #endif /* SCOPE_GEOM_H */

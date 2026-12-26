@@ -140,15 +140,6 @@ float scope_cal_volts_per_div(uint8_t ch, uint8_t range_idx)
     return scope_cal_volts_per_count(ch, range_idx) * SCOPE_CAL_COUNTS_PER_DIV;
 }
 
-int scope_cal_true_scale_ok(uint8_t ch, uint8_t range_idx)
-{
-    /* Same gate the labels and badges use: a range has a volts meaning exactly
-     * when its gain is > 0. Deriving it from the gain (not the tier table)
-     * keeps the two from drifting apart, for the same reason
-     * scope_cal_get_tier() does. */
-    return scope_cal_volts_per_count(ch, range_idx) > 0.0f;
-}
-
 static void format_range_label(uint8_t ch, uint8_t range_idx, float v,
                                char *out, uint32_t n)
 {
@@ -180,36 +171,6 @@ static void format_range_label(uint8_t ch, uint8_t range_idx, float v,
 void scope_cal_range_label(uint8_t ch, uint8_t range_idx, char *out, uint32_t n)
 {
     format_range_label(ch, range_idx, scope_cal_volts_per_div(ch, range_idx), out, n);
-}
-
-static const float nominal_range_volts[SCOPE_CAL_RANGE_COUNT] = {
-    0.010f, 0.020f, 0.050f, 0.100f, 0.200f,
-    0.500f, 1.0f, 2.0f, 5.0f, 10.0f
-};
-
-void scope_nominal_range_label(uint8_t ch, uint8_t range_idx, char *out, uint32_t n)
-{
-    if (out == NULL || n == 0u)
-        return;
-
-    if (channel_row(ch) < 0 || range_idx >= SCOPE_CAL_RANGE_COUNT) {
-        snprintf(out, n, "--");
-        return;
-    }
-
-    const float v = nominal_range_volts[range_idx] * scope_cal_probe_factor(ch);
-    if (v < 1.0f) {
-        snprintf(out, n, "%umV", (unsigned)(v * 1000.0f + 0.5f));
-    } else {
-        const unsigned centivolts = (unsigned)(v * 100.0f + 0.5f);
-        if (centivolts % 100u == 0u) {
-            snprintf(out, n, "%uV", centivolts / 100u);
-        } else if (centivolts % 10u == 0u) {
-            snprintf(out, n, "%u.%uV", centivolts / 100u, (centivolts % 100u) / 10u);
-        } else {
-            snprintf(out, n, "%u.%02uV", centivolts / 100u, centivolts % 100u);
-        }
-    }
 }
 
 void scope_cal_range_label_bnc(uint8_t ch, uint8_t range_idx, char *out, uint32_t n)

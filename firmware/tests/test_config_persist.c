@@ -1097,13 +1097,13 @@ static void test_corrupt_record_cannot_produce_an_out_of_range_index(void)
      */
     char lbl[16];
     memset(lbl, 0x7F, sizeof(lbl));
-    scope_nominal_range_label(1u, ss->ch1.vdiv_idx, lbl, sizeof(lbl));
+    scope_cal_range_label(1u, ss->ch1.vdiv_idx, lbl, sizeof(lbl));
     CHECK(memchr(lbl, '\0', sizeof(lbl)) != NULL,
           "restored ch1 vdiv index %u produced an unterminated label",
           ss->ch1.vdiv_idx);
 
     memset(lbl, 0x7F, sizeof(lbl));
-    scope_nominal_range_label(2u, ss->ch2.vdiv_idx, lbl, sizeof(lbl));
+    scope_cal_range_label(2u, ss->ch2.vdiv_idx, lbl, sizeof(lbl));
     CHECK(memchr(lbl, '\0', sizeof(lbl)) != NULL,
           "restored ch2 vdiv index %u produced an unterminated label",
           ss->ch2.vdiv_idx);

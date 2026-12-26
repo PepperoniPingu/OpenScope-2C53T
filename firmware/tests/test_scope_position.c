@@ -62,8 +62,29 @@ static void test_existing_position_normalizes(void)
     CHECK(ch.position == -81, "zero direction did not clamp low position: %d", ch.position);
 }
 
+static void test_fixed_scale(void)
+{
+    /* A 32-count step is one division (21 px on the 168 px plot). */
+    CHECK(scope_fixed_y_unclamped(128 * 256, 128 * 256, 18, 186, 168) == 102,
+          "fixed centre must stay at the band midpoint");
+    CHECK(scope_fixed_y_unclamped(160 * 256, 128 * 256, 18, 186, 168) == 81,
+          "+32 counts must move up one division");
+    CHECK(scope_fixed_y_unclamped(96 * 256, 128 * 256, 18, 186, 168) == 123,
+          "-32 counts must move down one division");
+    CHECK(scope_fixed_y_unclamped(160 * 256, 128 * 256, 18, 101, 168) == 38,
+          "split bands must retain the full-plot volts/div slope");
+    CHECK(scope_fixed_counts_per_pixel(168) == 256.0f / 168.0f,
+          "cursor inverse must use the fixed plot slope");
+}
+
 static void test_trace_transform(void)
 {
+    CHECK(scope_position_trace_y(102, 0, 18, 186) == 102,
+          "position zero must be the screen center");
+    CHECK(scope_position_trace_y(102, 4, 18, 186) == 98,
+          "positive position must move the trace up");
+    CHECK(scope_position_trace_y(102, -4, 18, 186) == 106,
+          "negative position must move the trace down");
     CHECK(scope_position_trace_y(100, 4, 18, 186) == 96,
           "positive position moved trace to %d, want 96",
           scope_position_trace_y(100, 4, 18, 186));
@@ -85,6 +106,7 @@ int main(void)
     test_short_plot_clamp();
     test_tall_plot_clamp();
     test_existing_position_normalizes();
+    test_fixed_scale();
     test_trace_transform();
     printf("test_scope_position: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

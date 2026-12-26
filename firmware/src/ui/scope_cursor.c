@@ -90,8 +90,8 @@ scope_cursor_reading_t scope_cursor_delta_v(const scope_cursor_vmap_t *map,
 {
     if (map == NULL || map->counts_per_pixel <= 0.0f) {
         /* The renderer's vertical transform is unknown (demo trace, no
-         * capture, or cursors straddling two autofit bands with different
-         * scales). Pixels are the only exact statement left. */
+         * capture, or cursors straddling bands with different calibration).
+         * Pixels are the only exact statement left. */
         return make(SCOPE_CURSOR_UNIT_PIXELS, SCOPE_CURSOR_RAW, (float)dy_px);
     }
 
@@ -99,9 +99,9 @@ scope_cursor_reading_t scope_cursor_delta_v(const scope_cursor_vmap_t *map,
 
     const float k = scope_cal_volts_per_count(map->channel, map->range_idx);
     if (k <= 0.0f) {
-        /* Uncalibrated range (0-3 rail), or an out-of-domain channel.
-         * scope_cal returns exactly 0.0f for both, and the contract is that
-         * callers fall back to counts rather than inventing a gain. */
+        /* No calibrated gain: an out-of-domain channel/range or a future
+         * uncalibrated range. scope_cal returns exactly 0.0f, and callers
+         * fall back to counts rather than inventing a gain. */
         return make(SCOPE_CURSOR_UNIT_COUNTS, SCOPE_CURSOR_RAW, counts);
     }
 

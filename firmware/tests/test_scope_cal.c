@@ -17,7 +17,7 @@
  *   4. The claims the tiers rest on hold: the units agree, the channels
  *      agree, and the ranges form the 1-2-5 ladder the header states.
  *   5. Calibrated diagnostic labels are derived from the gain and mark
- *      provisional entries; nominal UI labels are tested separately.
+ *      provisional entries.
  */
 
 #include "../src/ui/scope_cal.h"
@@ -251,59 +251,6 @@ static void test_calibrated_labels(void)
     CHECK(small[2] == '\0', "label must NUL-terminate within a 3-byte buffer");
 }
 
-static void test_nominal_labels(void)
-{
-    static const char *const expected[SCOPE_CAL_RANGE_COUNT] = {
-        "10mV", "20mV", "50mV", "100mV", "200mV",
-        "500mV", "1V", "2V", "5V", "10V"
-    };
-    char buf[16];
-    scope_cal_set_probe_source(NULL);
-
-    for (uint8_t ch = 1; ch <= 2; ch++) {
-        for (uint8_t r = 0; r < SCOPE_CAL_RANGE_COUNT; r++) {
-            scope_nominal_range_label(ch, r, buf, sizeof(buf));
-            CHECK(strcmp(buf, expected[r]) == 0,
-                  "ch%u r%u: nominal label %s, expected %s", ch, r, buf, expected[r]);
-        }
-    }
-
-    scope_nominal_range_label(0, 6, buf, sizeof(buf));
-    CHECK(strcmp(buf, "--") == 0, "invalid channel must return --");
-    scope_nominal_range_label(1, SCOPE_CAL_RANGE_COUNT, buf, sizeof(buf));
-    CHECK(strcmp(buf, "--") == 0, "invalid range must return --");
-
-    char small[3];
-    scope_nominal_range_label(1, 3, small, sizeof(small));
-    CHECK(small[2] == '\0', "nominal label must NUL-terminate within a 3-byte buffer");
-}
-
-/* The true-scale render gate (M3) must agree, range for range, with whether a
- * volts/div exists: calibrated -> render true scale; NONE / out-of-domain ->
- * autofit. If these two ever disagree, the grid would claim a volts/div the
- * badges refuse to print (or vice versa) — the exact class of inconsistency
- * scope_cal exists to prevent. */
-static void test_true_scale_gate_matches_calibration(void)
-{
-    for (uint8_t ch = 1; ch <= 2; ch++) {
-        for (uint8_t r = 0; r < SCOPE_CAL_RANGE_COUNT; r++) {
-            int ok   = scope_cal_true_scale_ok(ch, r);
-            int cal  = scope_cal_volts_per_count(ch, r) > 0.0f;
-            CHECK(!!ok == cal,
-                  "ch%u r%u: true_scale_ok(%d) must match has-cal(%d)",
-                  ch, r, ok, cal);
-        }
-        /* Every range has a gain since 2026-11-27 -> true scale everywhere. */
-        for (uint8_t r = 0; r < SCOPE_CAL_RANGE_COUNT; r++)
-            CHECK(scope_cal_true_scale_ok(ch, r),
-                  "ch%u r%u: a calibrated range must render true scale", ch, r);
-    }
-    /* Out-of-domain is a refusal, same as everywhere else in this module. */
-    CHECK(!scope_cal_true_scale_ok(0, 6), "ch0 must not render true scale");
-    CHECK(!scope_cal_true_scale_ok(1, SCOPE_CAL_RANGE_COUNT),
-          "range past the end must not render true scale");
-}
-
 /* Probe factor (2026-10-03): the readout scales, the calibration table does
  * not, and only the channel with the 10x probe moves. Control: with no
  * source registered every number is exactly what it was. */
@@ -317,9 +264,7 @@ static void test_probe_factor(void)
     const float v1 = scope_cal_volts_per_count(1, r), v2 = scope_cal_volts_per_count(2, r);
     const float m2 = scope_cal_mv_per_count(2, r), d2 = scope_cal_volts_per_div(2, r);
     char l_before[12], l_after[12];
-    char n_before[12], n_after[12];
     scope_cal_range_label(2, r, l_before, sizeof(l_before));
-    scope_nominal_range_label(2, r, n_before, sizeof(n_before));
     CHECK(v2 > 0.0f && scope_cal_probe_factor(2) == 1.0f, "no source: factor 1");
 
     scope_cal_set_probe_source(probe_ch2_x10);
@@ -328,10 +273,7 @@ static void test_probe_factor(void)
     CHECK(scope_cal_mv_per_count(2, r) == m2, "CH2 10x: the cal table must not move");
     CHECK(scope_cal_volts_per_count(1, r) == v1, "CH1 1x: unchanged");
     scope_cal_range_label(2, r, l_after, sizeof(l_after));
-    scope_nominal_range_label(2, r, n_after, sizeof(n_after));
     CHECK(strcmp(l_before, l_after) != 0, "CH2 label must change (%s -> %s)", l_before, l_after);
-    CHECK(strcmp(n_before, "1V") == 0 && strcmp(n_after, "10V") == 0,
-          "nominal CH2 label must follow the probe (%s -> %s)", n_before, n_after);
     {
         char bnc[12];
         scope_cal_range_label_bnc(2, r, bnc, sizeof(bnc));
@@ -339,8 +281,6 @@ static void test_probe_factor(void)
     }
     CHECK(scope_cal_volts_per_count(2, SCOPE_CAL_RANGE_COUNT) == 0.0f,
           "no calibration stays 0 at 10x");
-    CHECK(scope_cal_true_scale_ok(2, r), "true-scale gate unaffected by the probe");
-
     scope_cal_set_probe_source(probe_bad);
     CHECK(scope_cal_volts_per_count(2, r) == v2, "a nonsense factor falls back to 1");
     scope_cal_set_probe_source(NULL);
@@ -357,14 +297,12 @@ int main(void)
 #endif
     test_every_range_has_a_gain();
     test_out_of_domain_arguments();
-    test_true_scale_gate_matches_calibration();
     test_rows_follow_the_rule();
     test_the_units_agree();
     test_measured_tier_claims_hold();
     test_provisional_ranges_still_produce_a_number();
     test_volts_per_div_is_derived();
     test_calibrated_labels();
-    test_nominal_labels();
     test_probe_factor();
 
     if (failures == 0) {

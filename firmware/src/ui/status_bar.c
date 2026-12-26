@@ -30,21 +30,23 @@ static uint8_t status_bar_drawn = 0;
  * colour. The channel number is a badge -- a dark digit on the channel's
  * colour -- because "1:637mV" read as a decimal number on the first image.
  *
- * The volts/div labels are the nominal 1-2-5 frontend ranges; calibrated
- * values remain in scope_cal.h. The timebase is derived from the measured
- * sample rate and this renderer's 32 samples per division
- * (scope_timebase.h). */
+ * The volts/div labels use the same calibrated scale as the fixed trace.
+ * The timebase is derived from the measured sample rate and this renderer's
+ * 32 samples per division (scope_timebase.h). */
 #define SB_Y      2
 #define SB_CH1_X  2
 #define SB_CH2_X  86
-#define SB_BOX_W  82        /* badge + widest nominal tag */
+#define SB_BOX_W  82        /* badge + calibrated tag */
 #define SB_BADGE_W 10
+#define SB_CHANNEL_TEXT_W (SB_BOX_W - SB_BADGE_W - 2)
 #define SB_H_X    170
 #define SB_H_W    57        /* "H:64.00ms" is 56 px */
 #define SB_TRIG_X 227
 #define SB_TRIG_W 49        /* state ("Ready" is 33 px) + slope */
 #define SB_SLOPE_W 15       /* "2v" is 14 px */
 #define SB_GEN_X  277       /* a badge wide; the battery starts at 287 */
+
+static const char *const compact_coupling_labels[COUPLING_COUNT] = { "D", "A", "G" };
 
 static void scope_status_draw(void)
 {
@@ -79,12 +81,15 @@ static void scope_status_draw(void)
             lcd_fill_rect(x + SB_BADGE_W, SB_Y, 2, font_small.height, bg);
             if (c->enabled) {
                 char vd[12];
-                scope_nominal_range_label((uint8_t)(ch + 1u), c->vdiv_idx, vd, sizeof(vd));
+                scope_cal_range_label((uint8_t)(ch + 1u), c->vdiv_idx, vd, sizeof(vd));
                 snprintf(buf, sizeof(buf), "%s %s", vd, coupling_labels[c->coupling]);
+                if (font_string_width(buf, &font_small) > SB_CHANNEL_TEXT_W)
+                    snprintf(buf, sizeof(buf), "%s %s", vd,
+                             compact_coupling_labels[c->coupling]);
             } else {
                 snprintf(buf, sizeof(buf), "off");
             }
-            font_draw_string_box(x + SB_BADGE_W + 2, SB_Y, SB_BOX_W - SB_BADGE_W - 2, buf,
+            font_draw_string_box(x + SB_BADGE_W + 2, SB_Y, SB_CHANNEL_TEXT_W, buf,
                                  col, bg, &font_small, FONT_ALIGN_LEFT);
             /* Selection: 2 px under the tag (rows 14-15 of the 16 px bar). */
             lcd_fill_rect(x, SB_Y + font_small.height, SB_BOX_W, 2,

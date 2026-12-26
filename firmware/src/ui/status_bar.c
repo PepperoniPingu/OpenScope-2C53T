@@ -32,7 +32,7 @@ static uint8_t status_bar_drawn = 0;
  *
  * The volts/div labels use the same calibrated scale as the fixed trace.
  * The timebase is derived from the measured sample rate and this renderer's
- * 32 samples per division (scope_timebase.h). */
+ * 25 samples per division (scope_timebase.h). */
 #define SB_Y      2
 #define SB_CH1_X  2
 #define SB_CH2_X  86

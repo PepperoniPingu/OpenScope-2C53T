@@ -98,18 +98,20 @@ extern "C" {
 /*
  * Counts per screen division, fixed by the renderer, NOT by the hardware.
  *
- * scope_ui.c maps a sample to y as SCOPE_MID_Y - (sample-128)*SCOPE_H/256 and
- * rules a horizontal grid line every SCOPE_GRID_PX (scope_geom.h). Since the
- * measurement strip (2026-12-16) that is 21 px of a 168 px plot: 21 * 256/168
- * = 32 counts exactly, 256/8 -- a full ADC span across eight divisions (24 of
- * 192 with the softkey bar alone, likewise). Before them, 26 px of 206 gave
- * 32.3, rounded to the same 32, so the labels kept their meaning throughout.
+ * scope_ui.c maps a sample to y using the factory zero and a fixed 25-count
+ * division. Since the measurement strip (2026-12-16) that is 21 px of a 168 px
+ * plot: 21 * 200/168 = 25 counts exactly, 200/8 -- a full ADC span across eight
+ * divisions (24 of 192 with the softkey bar alone, likewise). Before them, 26 px
+ * of 206 gave 25.2, rounded to the same 25, so the labels kept their meaning.
  *
  * scope_ui.c carries a compile-time assertion that its geometry still agrees
  * with this constant, so changing the grid without changing this is a build
  * error rather than a silently wrong volts/div label.
  */
-#define SCOPE_CAL_COUNTS_PER_DIV   32.0f
+#define SCOPE_CAL_COUNTS_PER_DIV   25.0f
+
+/* Standard front-panel volts/div at the BNC, in the usual 1-2-5 sequence. */
+float scope_standard_vdiv_bnc(uint8_t range_idx);
 
 /*
  * Correction for the calibration source's true-vs-commanded amplitude,

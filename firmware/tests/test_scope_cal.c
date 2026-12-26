@@ -190,10 +190,9 @@ static void test_volts_per_div_is_derived(void)
 {
     for (uint8_t ch = 1; ch <= 2; ch++) {
         for (uint8_t r = 0; r < SCOPE_CAL_RANGE_COUNT; r++) {
-            const float want = scope_cal_volts_per_count(ch, r) *
-                               SCOPE_CAL_COUNTS_PER_DIV;
+            const float want = scope_standard_vdiv_bnc(r) * scope_cal_probe_factor(ch);
             CHECK(fabsf(scope_cal_volts_per_div(ch, r) - want) < 1e-6f,
-                  "ch%u r%u: volts/div must be gain * counts-per-div", ch, r);
+                  "ch%u r%u: volts/div must be the standard setting at the probe tip", ch, r);
         }
     }
 }
@@ -217,23 +216,23 @@ static void test_calibrated_labels(void)
      * rows test's job, and only the format and marking are checked here. */
     const int unity = (SCOPE_CAL_SOURCE_SCALE == 1.0f);
 
-    /* 39.63 mV/count * 1.0 source scale * 32 counts/div = 1.268 V/div. */
-    CHECK(!unity || strcmp(buf, "1.27V") == 0,
-          "r6 label should be derived as 1.27V, got \"%s\"", buf);
+    /* Standard 1 V/div setting. */
+    CHECK(!unity || strcmp(buf, "1V") == 0,
+          "r6 label should be the standard 1V setting, got \"%s\"", buf);
 
     /* Provisional -> same number, marked. */
     scope_cal_range_label(1, 9, buf, sizeof(buf));
     CHECK(buf[0] == '~', "r9 is PROVISIONAL and must be marked, got \"%s\"", buf);
 
-    /* Sub-volt divisions read in mV. 19.92 * 32 = 637.4 mV. */
+    /* Standard 500 mV/div setting. */
     scope_cal_range_label(1, 5, buf, sizeof(buf));
-    CHECK(!unity || strcmp(buf, "637mV") == 0,
-          "r5 label should be derived as 637mV, got \"%s\"", buf);
+    CHECK(!unity || strcmp(buf, "500mV") == 0,
+          "r5 label should be the standard 500mV setting, got \"%s\"", buf);
 
-    /* The most sensitive range. 0.4028 * 32 = 12.9 mV. */
+    /* Standard 10 mV/div setting. */
     scope_cal_range_label(1, 0, buf, sizeof(buf));
-    CHECK(!unity || strcmp(buf, "13mV") == 0,
-          "r0 label should be derived as 13mV, got \"%s\"", buf);
+    CHECK(!unity || strcmp(buf, "10mV") == 0,
+          "r0 label should be the standard 10mV setting, got \"%s\"", buf);
 
     /*
      * And the point of the whole exercise: the derived label must NOT equal

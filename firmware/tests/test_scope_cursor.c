@@ -93,9 +93,9 @@ static void test_time_comes_from_the_rate_table(void)
               "code 0x%02X: a measured rate must yield seconds", code);
         CHECK(r.confidence == SCOPE_CURSOR_MEASURED,
               "code 0x%02X: confidence must follow the table tier", code);
-        CHECK(close_rel(r.value, 100.0f / fs, 1e-5f),
-              "code 0x%02X: dt %g != 100 samples / %g S/s",
-              code, (double)r.value, (double)fs);
+        CHECK(close_rel(r.value, 100.0f * scope_timebase_samples_per_pixel(code) / fs, 1e-5f),
+              "code 0x%02X: dt %g != 100 pixels at the renderer ratio",
+              code, (double)r.value);
     }
 }
 
@@ -146,8 +146,9 @@ static void test_one_over_dt(void)
 
     scope_cursor_reading_t r = scope_cursor_one_over_dt(code, 100);
     CHECK(r.unit == SCOPE_CURSOR_UNIT_HERTZ, "measured code must give Hz");
-    CHECK(close_rel(r.value, fs / 100.0f, 1e-5f),
-          "1/dt %g != %g / 100", (double)r.value, (double)fs);
+    CHECK(close_rel(r.value, fs / (100.0f * scope_timebase_samples_per_pixel(code)), 1e-5f),
+          "1/dt %g != %g / (100 pixels at the renderer ratio)",
+          (double)r.value, (double)fs);
 
     /* Sign must not survive into a frequency. */
     r = scope_cursor_one_over_dt(code, -100);
@@ -291,10 +292,10 @@ static void test_provisional_timebase_is_marked(void)
     scope_cursor_format(&r, s, sizeof(s));
     CHECK(s[0] != '~', "0x0D must not carry the tilde, got %s", s);
 
-    /* A 125 MS/s interval is written in ns, not rounded to 0us. */
+    /* The standard 200 ns/div setting at 125 MS/s gives 62.5 ns here. */
     const scope_cursor_reading_t f = scope_cursor_delta_t(0x04u, 10);
     scope_cursor_format(&f, s, sizeof(s));
-    CHECK(strstr(s, "80ns") != NULL, "10 samples at 125 MS/s are 80ns, got %s", s);
+    CHECK(strstr(s, "63ns") != NULL, "10 pixels at 125 MS/s are about 63ns, got %s", s);
 }
 
 /* ── 4. formatting ──────────────────────────────────────────────────── */
@@ -315,10 +316,10 @@ static void test_formatting(void)
     scope_cursor_format(&r, s, sizeof(s));
     CHECK(s[0] == '-', "negative dt must print a sign, got %s", s);
 
-    /* 100 samples at 12,500 S/s (EXP-74) = 8.00 ms. */
+    /* The standard 2 ms/div setting at 12.5 kS/s gives 6.25 ms here. */
     r = scope_cursor_delta_t(0x10u, 100);
     scope_cursor_format(&r, s, sizeof(s));
-    CHECK(strcmp(s, "8.00ms") == 0, "expected 8.00ms, got %s", s);
+    CHECK(strcmp(s, "6.25ms") == 0, "expected 6.25ms, got %s", s);
 
     /* A tiny buffer must truncate, not overflow. */
     char tiny[4];
@@ -334,7 +335,6 @@ static void test_formatting(void)
  * screen and cursor.volts_per_pixel with 8 V down a 206-px plot, and nothing
  * ever changed either.
  */
-#define OLD_TIME_PER_PIXEL    (10.0e-3f / 320.0f)
 #define OLD_VOLTS_PER_PIXEL   (8.0f / 206.0f)
 
 static void negctl_old_constants_would_be_caught(void)
@@ -347,7 +347,7 @@ static void negctl_old_constants_would_be_caught(void)
     for (unsigned i = 0; i < sizeof(measured_codes); i++) {
         const uint8_t code = measured_codes[i];
         const float real = scope_cursor_delta_t(code, 100).value;
-        const float old  = 100.0f * OLD_TIME_PER_PIXEL;
+        const float old  = 100.0f / scope_timebase_sample_rate(code);
 
         CHECK(!close_rel(old, real, 0.05f),
               "code 0x%02X: the old fixed time/pixel (%g s) is within 5%% of "

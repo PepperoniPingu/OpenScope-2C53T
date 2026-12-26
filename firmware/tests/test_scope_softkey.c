@@ -83,7 +83,7 @@ void scope_key_mask(void)
 void scope_key_readout(void)   { actions++; scope_strip_preset_cycle(); }
 void scope_key_view(void)      { actions++; scope_view = (scope_view_t)((scope_view + 1) % SCOPE_VIEW_COUNT); }
 void scope_key_fft_window(void){ actions++; g_fft.window = (fft_window_t)((g_fft.window + 1) % FFT_WINDOW_COUNT); }
-int32_t scope_key_trig_q4(void) { return 254 * 16; }   /* wire level */
+void scope_key_trig_level_format(char *out, size_t n) { snprintf(out, n, "1.00V"); }
 
 /* ── helpers ──────────────────────────────────────────────────────── */
 #define CELL_TEXT_W  (SOFTKEY_CELL_W - 1 - 4)       /* cell, minus divider and left padding */
@@ -349,7 +349,7 @@ int main(void)
         scope_softkey_bar()->key[1].value(v, sizeof v);
         CHECK(strcmp(v, "CH2 v") == 0, "Slope reads '%s' for CH2 falling", v);
         scope_softkey_bar()->key[2].value(v, sizeof v);
-        CHECK(strcmp(v, "--") == 0, "Level without an absolute zero reads '%s', want '--'", v);
+        CHECK(strcmp(v, "1.00V") == 0, "Level reads '%s', want the formatted voltage '1.00V'", v);
     }
 
     /* Negative controls: the checks must be able to fail. */

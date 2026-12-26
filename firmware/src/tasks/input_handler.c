@@ -24,6 +24,8 @@
 #include "scope_state.h"
 #include "scope_layout.h"
 #include "scope_cal.h"
+#include "scope_factory_cal.h"
+#include "scope_trigger.h"
 #include "../ui/scope_timebase.h"
 #include "../dsp/trig_pos.h"
 #include "../dsp/trig_level.h"
@@ -496,16 +498,44 @@ static void trig_source_follow_channels(void)
     else if (!src2 && !ss->ch1.enabled && ss->ch2.enabled) (void)trig_source_to(1);
 }
 
+/* Format the level in force using the factory zero calibration and the actual
+ * trigger source's calibrated scale. The probe factor is applied by scope_cal. */
+void scope_key_trig_level_format(char *out, size_t n)
+{
+    if (out == NULL || n == 0u) return;
+
+    const scope_state_t *ss = scope_state_get();
+    const uint8_t src = fpga_acq_trig_source_get() ? 1u : 0u;
+    const uint8_t channel = (uint8_t)(src + 1u);
+    const uint8_t range = src ? ss->ch2.vdiv_idx : ss->ch1.vdiv_idx;
+    const coupling_t coupling = src ? ss->ch2.coupling : ss->ch1.coupling;
+    const uint8_t channels_on = (uint8_t)((ss->ch1.enabled ? 1u : 0u) |
+                                          (ss->ch2.enabled ? 2u : 0u));
+    const uint16_t dac = src ? scope_trigger_ch2_read() : scope_trigger_dac_read();
+    float zero_q4;
+
+    /* GND has no known hardware path. AC uses the same factory zero as DC. */
+    if (coupling == COUPLING_GND ||
+        !scope_factory_cal_zero_q4(scope_factory_cal_page(), channel,
+                                   fpga_acq_rate_idx_get(), channels_on,
+                                   range, dac, &zero_q4)) {
+        snprintf(out, n, "--");
+        return;
+    }
+
+    trig_level_format(out, n, fpga_acq_trig_q4_get(), true, zero_q4,
+                      scope_cal_volts_per_count(channel, range));
+}
+
 /* The level the firmware recorded as written, not a recomputation: report the
  * wire, not the setter's intent. NULL = the write failed. */
 static void trig_level_text(const char *what, char *pb, size_t n)
 {
-    const int32_t q = fpga_acq_trig_q4_get();
     if (what == NULL) {
         snprintf(pb, n, "Trig level NOT SET");
     } else {
         char value[16];
-        trig_level_format(value, sizeof value, q, false, 0.0f, 0.0f);
+        scope_key_trig_level_format(value, sizeof value);
         snprintf(pb, n, "%s%s", what, value);
     }
 }
@@ -739,7 +769,7 @@ static uint8_t input_handle_button_impl(button_id_t button, QueueHandle_t dq, bo
 {
     scope_state_t *ss = scope_state_get();
     uint8_t cmd = DCMD_REDRAW_ALL;
-    char pb[24];
+    char pb[32];
 
     /* Softkeys (docs/specs/platform/softkey-ui.md): in the meter, the four
      * buttons under the screen do what the bar above them says. Caught here,
@@ -1077,9 +1107,9 @@ static uint8_t input_handle_button_impl(button_id_t button, QueueHandle_t dq, bo
              * it prints a confidently wrong VOLTAGE. */
             const bool vd_ok = fpga_apply_vdiv((uint8_t)(active_channel + 1),
                                                ch->vdiv_idx);
-            /* Nominal label shared with the status bar; calibration is unchanged. */
+            /* Calibrated label shared with the status bar and fixed trace. */
             char vd[12];
-            scope_nominal_range_label((uint8_t)(active_channel + 1),
+            scope_cal_range_label((uint8_t)(active_channel + 1),
                                       ch->vdiv_idx, vd, sizeof(vd));
             snprintf(pb, sizeof(pb), vd_ok ? "CH%d %s/div" : "CH%d %s NOT SET",
                      active_channel + 1, vd);
@@ -1156,9 +1186,9 @@ static uint8_t input_handle_button_impl(button_id_t button, QueueHandle_t dq, bo
              * it prints a confidently wrong VOLTAGE. */
             const bool vd_ok = fpga_apply_vdiv((uint8_t)(active_channel + 1),
                                                ch->vdiv_idx);
-            /* Nominal label shared with the status bar; calibration is unchanged. */
+            /* Calibrated label shared with the status bar and fixed trace. */
             char vd[12];
-            scope_nominal_range_label((uint8_t)(active_channel + 1),
+            scope_cal_range_label((uint8_t)(active_channel + 1),
                                       ch->vdiv_idx, vd, sizeof(vd));
             snprintf(pb, sizeof(pb), vd_ok ? "CH%d %s/div" : "CH%d %s NOT SET",
                      active_channel + 1, vd);

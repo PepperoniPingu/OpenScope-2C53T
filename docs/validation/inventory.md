@@ -34,10 +34,11 @@ the FPGA scanner is compiled out.
 
 | Button | Everywhere |
 |---|---|
-| MENU | Next mode: **Scope → Meter → SigGen → Settings → Scope**. Inside a Settings sub-menu it goes back to the top level first. Saves pending settings. |
+| MENU (short) | Next operating mode: **Scope → Meter → SigGen → Scope**. From Settings it goes to Scope; from a Settings sub-menu it returns to the top level first. Saves pending settings. |
+| MENU (hold) | Opens the top-level **Settings** list without cycling; from a sub-menu it returns to the top level first. |
 | POWER (hold) | "Hold to power off" with a 3-2-1 countdown; release to cancel; "Goodbye!" then off. |
 | MENU + POWER | Reboots into the factory IAP drive, for firmware updates. Not in the manual. |
-| UP/DOWN/LEFT/RIGHT (hold) | Auto-repeat after 500 ms, every 150 ms. No other button has a hold action. |
+| UP/DOWN/LEFT/RIGHT (hold) | Auto-repeat after 500 ms, every 150 ms. MENU has the separate Settings hold action above. |
 
 The status bar shows `SCOPE` / `METER` / `SIGGEN` / `SETUP`, battery %, `CHG` while charging,
 and a flashing `LOW` below 3.3 V.
@@ -64,7 +65,7 @@ and a flashing `LOW` below 3.3 V.
 
 | Button | Does | Status |
 |---|---|---|
-| CH1 / CH2 | Makes that channel active and toggles **DC ↔ AC**. The relay is read back; a popup shows "CH1 AC" or "CH1 AC NOT SET". No GND. | MEASURED (EXP-70) |
+| CH1 / CH2 | First press selects the channel and opens its menu. Pressing again with that menu open turns the channel off; the next press turns it on. Coupling and probe are in the channel menu. | LIVE |
 | SELECT | Probe 1X ↔ 10X on the active channel; every volts readout ×10 | MEASURED (EXP-70) |
 | UP / DOWN | Active channel's range 0..9 (popup "CH1 643mV/div") | LIVE. Ranges 5-7 measured; 4, 8, 9 marked `~`; 0-3 `--` |
 | LEFT / RIGHT | Timebase code 0..20 (popup "H=2.56ms/div") | LIVE. Codes 14-20 measured, 13 `~`, 0-12 `--` |
@@ -224,12 +225,9 @@ only 7 rows show at a time.
 
 | Row | Values | Status |
 |---|---|---|
-| CH1 Coupling | DC / AC | MEASURED (EXP-70) |
-| CH1 Probe | 1X / 10X | MEASURED (EXP-70) |
-| CH1 20M Limit | `n/a` | REFUSED |
-| CH2 Coupling / Probe / 20M | same | same |
-| Trigger Mode | Auto / Normal / Single | LIVE |
-| Trigger Edge | Rising / Falling | **HIDDEN**: 8 rows, 7 fit, no scrolling. Selectable blind. |
+| Softkeys | Always / Auto-hide / Off | LIVE |
+
+Trigger mode and slope/edge remain available through the Scope softkey Trigger menu.
 
 **Math / Persist** (OK only): Math Channel Off → A+B → A−B → A×B → −A → −B; Persistence
 On/Off; Back. Both overlays are DEMO (section 2.1). Math is saved across power cycles;

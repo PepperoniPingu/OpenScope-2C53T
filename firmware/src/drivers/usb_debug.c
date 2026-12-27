@@ -2880,7 +2880,7 @@ static void cmd_fpga_scope_hpos(const char *args)
                      (long)(fpga_acq_pos_samples_after() < 0 ? 512 : fpga_acq_pos_samples_after()));
 }
 
-/* `fpga scope edge [rising|falling]` — the same field Settings -> Trigger Edge
+/* `fpga scope edge [rising|falling]` — the same field as the scope Trigger softkey
  * sets; it steers the display's soft trigger and the MCU edge filter. */
 static void cmd_fpga_scope_edge(const char *args)
 {

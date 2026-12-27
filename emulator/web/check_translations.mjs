@@ -19,7 +19,11 @@ async function screen(lang, map, keys) {
   sim._sim_boot();
   apply(sim, lang, map);
   sim._sim_step(2500);
-  for (const k of keys.split(' ').filter(Boolean)) { sim._sim_key(KEYS.indexOf(k)); sim._sim_step(150); }
+  for (const k of keys.split(' ').filter(Boolean)) {
+    if (k === 'menu_hold') sim._sim_key_hold(KEYS.indexOf('menu'));
+    else sim._sim_key(KEYS.indexOf(k));
+    sim._sim_step(150);
+  }
   sim._sim_step(1500);
   const p = sim._sim_frame();
   return Buffer.from(sim.HEAPU8.slice(p, p + 320 * 240 * 4));

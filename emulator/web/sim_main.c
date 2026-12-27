@@ -67,6 +67,15 @@ EXPORT int sim_key(int id)
     if (off || id <= BTN_NONE || id > BTN_POWER) return 0;
     return input_inject_button((button_id_t)id);
 }
+/* Model the scanner's hold event after the same 700ms interval. */
+EXPORT int sim_key_hold(int id)
+{
+    if (off || id <= BTN_NONE || id > BTN_POWER) return 0;
+    sim_step(BUTTON_HOLD_MS);
+    return input_inject_button((button_id_t)(id | BUTTON_EVENT_HOLD));
+}
+EXPORT int sim_mode(void) { return (int)current_mode; }
+EXPORT int sim_settings_depth(void) { return (int)settings_depth; }
 /* POWER is also read as a level while its countdown runs. */
 EXPORT void sim_power_held(int held)
 {
@@ -90,6 +99,20 @@ EXPORT void  sim_redraw(void)
     const uint8_t cmd = DCMD_REDRAW_ALL;
     xQueueSend(xDisplayQueue, &cmd, 0);
 }
+
+EXPORT void sim_set_theme(int id)
+{
+    if (id >= 0 && id < THEME_COUNT) theme_set((theme_id_t)id);
+    sim_redraw();
+}
+EXPORT void sim_set_usb(int connected) { sim_hw_set_usb(connected); }
+EXPORT void sim_set_translation(const char *en, const char *tr)
+{
+    sim_text_clear(1);
+    sim_text_add(en, tr);
+    sim_redraw();
+}
+EXPORT void sim_advance_time(int ms) { sim_rtos_advance(ms); }
 
 static uint8_t rgba[LCD_HEIGHT * LCD_WIDTH * 4];
 EXPORT const uint8_t *sim_frame(void)   /* 320x240 RGBA */

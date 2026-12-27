@@ -27,7 +27,7 @@
  *   or by hand: cd firmware && make renode-interactive, then ./lcd_viewer
  *   ./lcd_viewer [scale] [key ...]  LCD scale 1-4 (default 2); key names
  *                    (menu, move, trigger, ok, ...) are pressed in order
- *                    once Renode answers, e.g. ./lcd_viewer menu menu menu
+ *                    once Renode answers, e.g. ./lcd_viewer menu menu
  *   RENODE_MONITOR_PORT=n  if the monitor is not on 1234
  */
 

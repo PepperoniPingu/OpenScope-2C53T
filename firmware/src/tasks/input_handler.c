@@ -15,6 +15,7 @@
 #include "../ui/scope_mask.h"
 #include "input_handler.h"
 #include "ui.h"
+#include "popup_ui.h"
 #include "softkey.h"
 #include "scope_softkey.h"
 #include "scope_strip.h"
@@ -69,38 +70,10 @@ static uint32_t settings_now_ms(void)
  * Oscilloscope settings Left/Right handler
  * ═══════════════════════════════════════════════════════════════════ */
 
-static void channel_cycle_coupling(uint8_t ch, channel_state_t *c, const char *name,
-                                   char *pb, size_t n);
-
 static void osc_settings_adjust(int dir)
 {
-    scope_state_t *ss = scope_state_get();
     switch (settings_sub_selected) {
-    case 0: /* CH1 Coupling -- the relay, DC <-> AC; two states, so dir is moot */
-        { char t[24]; channel_cycle_coupling(0, &ss->ch1, "CH1", t, sizeof(t)); }
-        break;
-    case 1: /* CH1 Probe */
-        ss->ch1.probe = (probe_t)((ss->ch1.probe + PROBE_COUNT + dir) % PROBE_COUNT);
-        break;
-    case 2: /* CH1 20M Limit -- no hardware path known; see the menu row */
-        ss->ch1.bw_limit = false;
-        break;
-    case 3: /* CH2 Coupling -- the relay, DC <-> AC; two states, so dir is moot */
-        { char t[24]; channel_cycle_coupling(1, &ss->ch2, "CH2", t, sizeof(t)); }
-        break;
-    case 4: /* CH2 Probe */
-        ss->ch2.probe = (probe_t)((ss->ch2.probe + PROBE_COUNT + dir) % PROBE_COUNT);
-        break;
-    case 5: /* CH2 20M Limit -- no hardware path known; see the menu row */
-        ss->ch2.bw_limit = false;
-        break;
-    case 6: /* Trigger Mode */
-        ss->trigger.mode = (trigger_mode_t)((ss->trigger.mode + TRIG_COUNT + dir) % TRIG_COUNT);
-        break;
-    case 7: /* Trigger Edge */
-        ss->trigger.edge = (trigger_edge_t)((ss->trigger.edge + TRIG_EDGE_COUNT + dir) % TRIG_EDGE_COUNT);
-        break;
-    case 8: /* Softkeys: Always / Auto-hide / Off (scope_layout.h) */
+    case SETTINGS_OSC_SOFTKEYS: /* Softkeys: Always / Auto-hide / Off (scope_layout.h) */
         scope_bars_mode_set((scope_bars_mode_t)((scope_bars_mode_get() + SCOPE_BARS_MODE_COUNT + dir)
                                                 % SCOPE_BARS_MODE_COUNT));
         break;
@@ -113,8 +86,6 @@ static void osc_settings_adjust(int dir)
 
 void input_handle_settings_ok(void)
 {
-    scope_state_t *ss = scope_state_get();
-
     if (settings_depth == 0) {
         switch (settings_selected) {
         case 0: /* Oscilloscope Settings -- enter sub-menu */
@@ -163,22 +134,8 @@ void input_handle_settings_ok(void)
             break;
         }
     } else if (settings_depth == 1) {
-        /* Oscilloscope settings sub-menu */
         switch (settings_sub_selected) {
-        /* Coupling through the relay, as on the CH1/CH2 buttons; the popup
-         * text is discarded here -- the menu redraw shows the label, which
-         * only changes when the relay did. */
-        case 0: { char t[24]; channel_cycle_coupling(0, &ss->ch1, "CH1", t, sizeof(t)); } break;
-        case 1: scope_cycle_probe(&ss->ch1); break;
-        /* 20M limit: refused. Its only consumer was an unobeyed USART bit,
-         * so it was label-only in every build (EXP-70 audit). */
-        case 2: ss->ch1.bw_limit = false; break;
-        case 3: { char t[24]; channel_cycle_coupling(1, &ss->ch2, "CH2", t, sizeof(t)); } break;
-        case 4: scope_cycle_probe(&ss->ch2); break;
-        case 5: ss->ch2.bw_limit = false; break;
-        case 6: scope_cycle_trigger_mode(ss); break;
-        case 7: scope_cycle_trigger_edge(ss); break;
-        case 8: osc_settings_adjust(1); break;
+        case SETTINGS_OSC_SOFTKEYS: osc_settings_adjust(1); break;
         default: break;
         }
     } else if (settings_depth == 2) {
@@ -670,12 +627,10 @@ static void input_power_off(void) __attribute__((noreturn));
 static void input_power_off(void)
 {
     const theme_t *th = theme_get();
-    const uint16_t bg = 0x0010;     /* the POWER countdown's background */
+    ui_popup_line_t line = { "Goodbye!", &font_large, th->success };
 
     ui_modal_active = true;
-    lcd_fill_rect(60, 80, 200, 80, bg);
-    font_draw_string_center(160, 110, "Goodbye!",
-                            th->success, bg, &font_large);
+    ui_popup_draw(&line, 1, 200, 80);
     vTaskDelay(pdMS_TO_TICKS(500));
 
     /* Last chance to persist: an orderly power-off is the one place we
@@ -712,14 +667,14 @@ static void auto_off_hand_back(QueueHandle_t dq)
 static void auto_off_draw(uint32_t secs)
 {
     const theme_t *th = theme_get();
-    const uint16_t bg = 0x0010;     /* the POWER countdown's background */
     char num[8];
     snprintf(num, sizeof(num), "%lu", (unsigned long)secs);
-    lcd_fill_rect(60, 80, 200, 80, bg);
-    font_draw_string_center(160, 86, "Auto power-off", th->warning, bg, &font_medium);
-    font_draw_string_center(160, 108, num, th->text_primary, bg, &font_large);
-    font_draw_string_center(160, 142, "Press any key to stay on",
-                            th->text_secondary, bg, &font_small);
+    ui_popup_line_t lines[] = {
+        { "Auto power-off", &font_medium, th->warning },
+        { num, &font_large, th->text_primary },
+        { "Press any key to stay on", &font_small, th->text_secondary },
+    };
+    ui_popup_draw(lines, 3, 200, 80);
 }
 
 bool input_auto_off_activity(QueueHandle_t dq)
@@ -767,7 +722,7 @@ void input_auto_off_service(QueueHandle_t dq)
  * Main button dispatcher
  * ═══════════════════════════════════════════════════════════════════ */
 
-uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
+static uint8_t input_handle_button_impl(button_id_t button, QueueHandle_t dq, bool hold)
 {
     scope_state_t *ss = scope_state_get();
     uint8_t cmd = DCMD_REDRAW_ALL;
@@ -821,28 +776,39 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
 
     case BTN_MENU:
         meter_autoselect_cancel();
-        if (current_mode == MODE_SETTINGS && settings_depth > 0) {
+        if (!hold && current_mode == MODE_SETTINGS && settings_depth > 0) {
             settings_depth = 0;
             settings_sub_selected = 0;
+        } else if (hold) {
+            if (current_mode != MODE_SETTINGS) {
+                if (current_mode == MODE_OSCILLOSCOPE)
+                    scope_menu_reset();         /* come back to the main bar */
+                scope_bars_hide();
+                current_mode = MODE_SETTINGS;
+                settings_selected = 0;
+                settings_depth = 0;
+                GPIOC->clr = (1U << 11);  /* PC11 LOW — meter disable */
+            } else {
+                settings_depth = 0;
+                settings_sub_selected = 0;
+            }
+        } else if (current_mode == MODE_SETTINGS) {
+            scope_bars_hide();
+            current_mode = MODE_OSCILLOSCOPE;
+            fpga_enter_scope_mode();
         } else {
             if (current_mode == MODE_OSCILLOSCOPE)
                 scope_menu_reset();         /* come back to the main bar */
             scope_bars_hide();
-            current_mode = (device_mode_t)((current_mode + 1) % MODE_COUNT);
-            if (current_mode == MODE_SETTINGS) {
-                settings_selected = 0;
-                settings_depth = 0;
-            }
+            current_mode = (device_mode_t)((current_mode + 1) % MODE_SETTINGS);
             /* Tell the FPGA which mode we're entering.
              * Each mode needs different FPGA commands and analog MUX config. */
             if (current_mode == MODE_MULTIMETER) {
                 fpga_request_meter_mode(meter_submode);   /* background: no frozen buttons */
             } else if (current_mode == MODE_SIGNAL_GEN) {
                 fpga_enter_siggen_mode();
-            } else if (current_mode == MODE_OSCILLOSCOPE) {
-                fpga_enter_scope_mode();
             } else {
-                GPIOC->clr = (1U << 11);  /* PC11 LOW — meter disable */
+                fpga_enter_scope_mode();
             }
         }
         /* Leaving a mode, or backing out of the settings menu, is a deliberate
@@ -1401,7 +1367,6 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
     case BTN_POWER:
         {
             const theme_t *th = theme_get();
-            uint16_t bg = 0x0010;  /* dark background */
 
             /* MENU + POWER → clean handoff to the factory IAP bootloader.
              * The FNIRSI bootloader at 0x08000000 checks the MENU key at
@@ -1433,11 +1398,11 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
              * frame that slipped past the modal claim heals within 1 s. */
             for (int countdown = 3; countdown > 0; countdown--) {
                 char digit[2] = { '0' + countdown, '\0' };
-                lcd_fill_rect(60, 80, 200, 80, bg);
-                font_draw_string_center(160, 88, "Hold to power off",
-                                        th->warning, bg, &font_medium);
-                font_draw_string_center(160, 115, digit,
-                                        th->text_primary, bg, &font_large);
+                ui_popup_line_t lines[] = {
+                    { "Hold to power off", &font_medium, th->warning },
+                    { digit, &font_large, th->text_primary },
+                };
+                ui_popup_draw(lines, 2, 200, 80);
 
                 /* Wait 1 second, polling button every 50ms */
                 for (int i = 0; i < 20; i++) {
@@ -1479,4 +1444,14 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
     }
 
     return cmd;
+}
+
+uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
+{
+    return input_handle_button_impl(button, dq, false);
+}
+
+uint8_t input_handle_button_hold(button_id_t button, QueueHandle_t dq)
+{
+    return input_handle_button_impl(button, dq, true);
 }

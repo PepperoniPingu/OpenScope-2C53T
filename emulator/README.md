@@ -21,11 +21,14 @@ starts Renode in the background, and opens the viewer window. Close the
 window (or press `Q`) and Renode stops with it.
 
 The firmware boots into the multimeter (the default for fresh settings).
-Press **MENU** three times for the oscilloscope, or let the script do it:
+Press **MENU** twice for the oscilloscope, or let the script do it:
 
 ```bash
-emulator/run_emulator.sh menu menu menu
+emulator/run_emulator.sh menu menu
 ```
+
+The Renode viewer currently sends short presses only; use the web simulator to
+test held **MENU** and open Settings.
 
 Other options:
 

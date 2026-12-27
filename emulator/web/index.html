@@ -178,7 +178,10 @@ async function start(keys = '', row = null) {
   s._sim_step(2500);
   path.forEach((k, i) => {
     if (k === 'power') s._sim_power_held(1);
-    s._sim_key(KEYS.find(x => x.name === k).id);
+    const hold = k === 'menu_hold';
+    const key = KEYS.find(x => x.name === (hold ? 'menu' : k));
+    if (hold) s._sim_key_hold(key.id);
+    else s._sim_key(key.id);
     s._sim_step(use && i === path.length - 1 ? use.after : 150);
   });
   if (path.length && !use) s._sim_step(1500);
@@ -203,12 +206,24 @@ function frame(now) {
 }
 
 const held = new Map();
+const menuPending = new Set();
+const MENU_HOLD_MS = 700;
 function down(k) {
   if (held.has(k) || !sim) return;
   letGo();
   k.el.classList.add('down');
   if (sim._sim_is_off()) { held.set(k, 0); restart(); return; }
   if (k.name === 'power') sim._sim_power_held(1);
+  if (k.name === 'menu') {
+    menuPending.add(k);
+    held.set(k, setTimeout(() => {
+      if (!held.has(k)) return;
+      menuPending.delete(k);
+      held.set(k, 0);
+      sim._sim_key_hold(k.id);
+    }, MENU_HOLD_MS));
+    return;
+  }
   sim._sim_key(k.id);
   // Arrow repeat as button_scan.c does it: 500 ms, then every 150 ms.
   const again = () => { sim._sim_key(k.id); held.set(k, setTimeout(again, 150)); };
@@ -219,6 +234,7 @@ function up(k) {
   clearTimeout(held.get(k));
   held.delete(k);
   k.el.classList.remove('down');
+  if (menuPending.delete(k)) sim._sim_key(k.id);
   if (k.name === 'power') sim._sim_power_held(0);
 }
 

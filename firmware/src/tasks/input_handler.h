@@ -24,6 +24,9 @@
  */
 uint8_t input_handle_button(button_id_t button, QueueHandle_t display_queue);
 
+/* Handle a hold event separately from a short press. */
+uint8_t input_handle_button_hold(button_id_t button, QueueHandle_t display_queue);
+
 /*
  * Handle OK press in settings menu (top-level and sub-menus).
  * Called internally by input_handle_button, but exposed for testing.

@@ -15,7 +15,7 @@
 | 3 | Offset 0 → +2 V on the generator, in AC | The trace jumps, then settles back to centre within ~a second | | |
 | 4 | **Coupling** again → DC | Popup `CH1 DC`; the trace moves with the offset again | | |
 | 5 | Same on CH2 (signal moved to CH2; CH2 opens the CH2 menu) | Same behaviour | | |
-| 6 | Coupling via Settings → Oscilloscope Settings | The Scope screen agrees with the menu | | |
+| 6 | Coupling via the CH1 menu | The Scope screen agrees with the menu | | |
 | 7 | Probe switch at **10×**, signal 2 Vpp; CH1 menu → **Probe** (SELECT) → `10X` | Vpp ≈ 2 V again (not 0.2), V/div labels ×10 | | |
 | 8 | Scope at `10X` but probe at **1×** | Vpp reads ×10 too high: proves the setting is applied | | |
 | 9 | Power-cycle | Coupling and probe settings are remembered | | |

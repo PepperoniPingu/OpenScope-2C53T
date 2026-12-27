@@ -47,9 +47,7 @@ static scope_cursor_conf_t conf_from_tb(scope_tb_tier_t t)
 
 scope_cursor_reading_t scope_cursor_delta_t(uint8_t tb_code, int32_t dx_px)
 {
-    /* Exact, and true whether or not a rate exists: the plot draws one sample
-     * per column. */
-    const float samples = (float)dx_px * SCOPE_CURSOR_SAMPLES_PER_PIXEL;
+    const float samples = (float)dx_px * scope_timebase_samples_per_pixel(tb_code);
 
     const float fs = scope_timebase_sample_rate(tb_code);
     if (fs <= 0.0f) {
@@ -79,7 +77,7 @@ scope_cursor_reading_t scope_cursor_one_over_dt(uint8_t tb_code, int32_t dx_px)
         return make(SCOPE_CURSOR_UNIT_NONE, SCOPE_CURSOR_RAW, 0.0f);
     }
 
-    const float dt = ((float)adx * SCOPE_CURSOR_SAMPLES_PER_PIXEL) / fs;
+    const float dt = ((float)adx * scope_timebase_samples_per_pixel(tb_code)) / fs;
     return make(SCOPE_CURSOR_UNIT_HERTZ,
                 conf_from_tb(scope_timebase_get_tier(tb_code)),
                 1.0f / dt);
@@ -90,8 +88,8 @@ scope_cursor_reading_t scope_cursor_delta_v(const scope_cursor_vmap_t *map,
 {
     if (map == NULL || map->counts_per_pixel <= 0.0f) {
         /* The renderer's vertical transform is unknown (demo trace, no
-         * capture, or cursors straddling two autofit bands with different
-         * scales). Pixels are the only exact statement left. */
+         * capture, or cursors straddling bands with different calibration).
+         * Pixels are the only exact statement left. */
         return make(SCOPE_CURSOR_UNIT_PIXELS, SCOPE_CURSOR_RAW, (float)dy_px);
     }
 
@@ -99,9 +97,9 @@ scope_cursor_reading_t scope_cursor_delta_v(const scope_cursor_vmap_t *map,
 
     const float k = scope_cal_volts_per_count(map->channel, map->range_idx);
     if (k <= 0.0f) {
-        /* Uncalibrated range (0-3 rail), or an out-of-domain channel.
-         * scope_cal returns exactly 0.0f for both, and the contract is that
-         * callers fall back to counts rather than inventing a gain. */
+        /* No calibrated gain: an out-of-domain channel/range or a future
+         * uncalibrated range. scope_cal returns exactly 0.0f, and callers
+         * fall back to counts rather than inventing a gain. */
         return make(SCOPE_CURSOR_UNIT_COUNTS, SCOPE_CURSOR_RAW, counts);
     }
 
@@ -173,9 +171,9 @@ void scope_cursor_format(const scope_cursor_reading_t *r, char *out, uint32_t n)
     }
 
     /* Leading '~' for a value converted through a PROVISIONAL table row —
-     * the same one-character warning scope_cal_range_label() puts on the
-     * status bar, for the same reason: it is the only place a user can see
-     * the difference between "measured" and "roughly". */
+     * the same one-character warning scope_cal_range_label() puts on its
+     * calibrated diagnostic output, for the same reason: it is the only place
+     * a user can see the difference between "measured" and "roughly". */
     const char *mark = (r->confidence == SCOPE_CURSOR_PROVISIONAL) ? "~" : "";
     const char *sign = (r->value < 0.0f) ? "-" : "";
     const float mag  = (r->value < 0.0f) ? -r->value : r->value;

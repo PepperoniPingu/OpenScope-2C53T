@@ -4,9 +4,10 @@
  * WHAT THIS IS
  * ------------
  * One number per (channel, range): how many millivolts at the probe tip one
- * ADC count is worth. Everything vertical the instrument claims — Vpp, Vrms,
- * the volts/div in the status bar, cursor deltas — is that number times a
- * count. There is nothing else in the vertical path.
+ * ADC count is worth. Calibrated measurements — Vpp, Vrms, true-scale
+ * volts/div and cursor deltas — are that number times a count. The status bar
+ * and adjustment popups use the same calibrated labels, with the probe factor
+ * applied at lookup time.
  *
  * WHERE THE NUMBERS COME FROM
  * ---------------------------
@@ -43,8 +44,8 @@
  *                ranges 5-7 on bench unit #1 by three methods and against a
  *                second unit and rig (Stlkv). A MEASURED row is now one well
  *                fitted unit at least, not necessarily two.
- *   PROVISIONAL  ranges 8-9. One unit at usable resolution. The label carries
- *                a leading '~'.
+ *   PROVISIONAL  ranges 8-9. One unit at usable resolution. The calibrated
+ *                diagnostic label carries a leading '~'.
  *   NONE         no range at present. Kept for out-of-domain arguments and
  *                for any future range without a number.
  *
@@ -66,13 +67,11 @@
  * WHAT THIS TABLE IS NOT
  * ----------------------
  * - Not per-unit. These are numbers shared by every image, from the units in
- *   docs/calibration/scope_gain.md.
- *   Factory per-device cal exists in MCU flash at 0x08006000 (see
- *   docs/experiments and the factory-cal memory note) and our app overwrites
- *   it. Wiring that up is a separate job.
- * - Not offset. This is gain only. The zero point is set by the per-channel
- *   vertical-offset reference (DAC1/PA4 for CH1, TMR13/PA6 for CH2) and is
- *   re-centered per range by `fpga scope center`.
+ *   docs/calibration/scope_gain.md. The factory per-device zero is decoded
+ *   separately from the saved-settings page by scope_factory_cal.c.
+ * - Not offset. This is gain only. The zero point comes from the factory
+ *   endpoint data and the per-channel vertical-offset reference (DAC1/PA4 for
+ *   CH1, TMR13/PA6 for CH2), not from this gain table.
  * - Not horizontal. There is no sample-rate table here yet. (The claim that
  *   "the capture does not resolve frequency at all" was WITHDRAWN by EXP-10 on
  *   2026-08-18 — it was a double FFT in the measuring script, not a hardware
@@ -99,18 +98,20 @@ extern "C" {
 /*
  * Counts per screen division, fixed by the renderer, NOT by the hardware.
  *
- * scope_ui.c maps a sample to y as SCOPE_MID_Y - (sample-128)*SCOPE_H/256 and
- * rules a horizontal grid line every SCOPE_GRID_PX (scope_geom.h). Since the
- * measurement strip (2026-12-16) that is 21 px of a 168 px plot: 21 * 256/168
- * = 32 counts exactly, 256/8 -- a full ADC span across eight divisions (24 of
- * 192 with the softkey bar alone, likewise). Before them, 26 px of 206 gave
- * 32.3, rounded to the same 32, so the labels kept their meaning throughout.
+ * scope_ui.c maps a sample to y using the factory zero and a fixed 25-count
+ * division. Since the measurement strip (2026-12-16) that is 21 px of a 168 px
+ * plot: 21 * 200/168 = 25 counts exactly, 200/8 -- a full ADC span across eight
+ * divisions (24 of 192 with the softkey bar alone, likewise). Before them, 26 px
+ * of 206 gave 25.2, rounded to the same 25, so the labels kept their meaning.
  *
  * scope_ui.c carries a compile-time assertion that its geometry still agrees
  * with this constant, so changing the grid without changing this is a build
  * error rather than a silently wrong volts/div label.
  */
-#define SCOPE_CAL_COUNTS_PER_DIV   32.0f
+#define SCOPE_CAL_COUNTS_PER_DIV   25.0f
+
+/* Standard front-panel volts/div at the BNC, in the usual 1-2-5 sequence. */
+float scope_standard_vdiv_bnc(uint8_t range_idx);
 
 /*
  * Correction for the calibration source's true-vs-commanded amplitude,
@@ -172,42 +173,21 @@ float scope_cal_probe_factor(uint8_t ch);
 scope_cal_tier_t scope_cal_get_tier(uint8_t ch, uint8_t range_idx);
 
 /*
- * May the renderer draw this (channel, range) at TRUE vertical scale — i.e.
- * make one grid division mean exactly scope_cal_volts_per_div()?
- *
- * True-scale rendering fixes the sample->pixel slope at SCOPE_CAL_COUNTS_PER_DIV
- * counts per division; that is only honest when a volts/div actually exists for
- * the range. This returns nonzero exactly when it does (MEASURED or
- * PROVISIONAL). On a NONE range it returns 0 and the renderer MUST fall back to
- * its own-min/max autofit, whose graticule has no volts meaning — the same
- * counts-vs-volts contract every other consumer of this module honours.
- */
-int scope_cal_true_scale_ok(uint8_t ch, uint8_t range_idx);
-
-/*
  * Volts per screen division, derived from the measured gain and the
- * renderer's counts-per-division. This is the number the status bar should
- * show, because it is the number the grid actually means. Returns 0.0f when
- * uncalibrated.
+ * renderer's counts-per-division. The fixed renderer uses this value.
+ * Returns 0.0f when uncalibrated.
  */
 float scope_cal_volts_per_div(uint8_t ch, uint8_t range_idx);
 
-/*
- * Status-bar label for a range, e.g. "1.37V", "699mV", "~8.9V" (provisional,
- * leading tilde) or "--" (uncalibrated). Always NUL-terminated. Writes at
- * most `n` bytes; 8 is enough for every entry.
- *
- * Deriving the label from the measurement is deliberate. The nominal
- * vdiv_table labels ("5mV" ... "5V") were never derived from anything: on the
- * three ranges we trust they are out by 2.7x to 3.5x, so a range labelled
- * "2V" was showing a 2.8 V division. A label the instrument cannot support is
- * the same class of defect as an invented measurement.
- */
+/* Calibrated label for diagnostics, e.g. "1.37V", "699mV", "~8.9V"
+ * (provisional, leading tilde) or "--" (uncalibrated). Always NUL-terminated.
+ * Writes at most `n` bytes; 9 is enough for every entry at the supported
+ * 1X/10X probe settings (the longest label plus its NUL). */
 void scope_cal_range_label(uint8_t ch, uint8_t range_idx, char *out, uint32_t n);
 
-/* The same label at the BNC, ignoring the probe factor: for the calibration
- * dump (`fpga scope cal`), whose table must not change with a UI setting
- * (EXP-70 addendum: the first probe build moved that column). */
+/* The calibrated label at the BNC, ignoring the probe factor: for the
+ * calibration dump (`fpga scope cal`), whose table must not change with a UI
+ * setting (EXP-70 addendum: the first probe build moved that column). */
 void scope_cal_range_label_bnc(uint8_t ch, uint8_t range_idx, char *out, uint32_t n);
 
 #ifdef __cplusplus

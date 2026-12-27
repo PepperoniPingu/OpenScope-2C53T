@@ -1091,11 +1091,9 @@ static void test_corrupt_record_cannot_produce_an_out_of_range_index(void)
      * A restored index is usable by whatever consumes it.
      *
      * This used to index vdiv_table / timebase_table, both of which were
-     * removed on 2026-08-18 when volts/div and time/div became derived from
-     * bench measurements rather than nominal strings. The intent is unchanged
-     * — the consumers are. Both label calls must produce a NUL-terminated
-     * string for any index the store can hand back, including the ranges and
-     * codes that have no calibration (those legitimately return "--").
+     * removed on 2026-08-18. The intent is unchanged — the consumers are.
+     * Both label calls must produce a NUL-terminated string for any index the
+     * store can hand back, including invalid indices (those return "--").
      */
     char lbl[16];
     memset(lbl, 0x7F, sizeof(lbl));

@@ -48,7 +48,8 @@ First power-on with custom firmware. Nothing connected, just verify the basics.
 - [ ] Uptime counter increments in status bar (shows time ticking)
 
 ### 1.2 Mode switching (MENU button)
-- [ ] MENU cycles: Scope → Meter → SigGen → Settings → Scope
+- [ ] Short MENU cycles: Scope → Meter → SigGen → Scope
+- [ ] Hold MENU for about 700 ms opens Settings without cycling
 - [ ] Each mode screen draws correctly (no garbage pixels, no freezing)
 - [ ] Status bar updates mode name (SCOPE / METER / SIGGEN / SETTINGS)
 
@@ -284,7 +285,7 @@ Use the HiLetgo USB logic analyzer with sigrok/PulseView on your computer to ver
 
 ### 6.2 Mode cycling under load
 - [ ] With signal gen output active and CH1 connected
-- [ ] Rapidly cycle: Scope → FFT → Meter → SigGen → Settings → Scope
+- [ ] Rapidly cycle: Scope → Meter → SigGen → Scope; hold MENU for Settings
 - [ ] All mode transitions clean, no stale pixels
 
 ### 6.3 Long-duration run

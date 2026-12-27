@@ -84,9 +84,6 @@ void scope_state_init(scope_state_t *s)
     /* Running */
     s->running = true;
 
-    /* Graticule: autofit by default (see scope_state.h). True scale is opt-in
-     * from the shell because it needs a centred baseline first. */
-    s->true_scale = false;
     s->soft_trigger = true;
     s->trig_x = 160;
 
@@ -158,6 +155,36 @@ void scope_adjust_vdiv(channel_state_t *ch, int direction)
     if (idx < 0) idx = 0;
     if (idx >= VDIV_COUNT) idx = VDIV_COUNT - 1;
     ch->vdiv_idx = (uint8_t)idx;
+}
+
+int16_t scope_position_clamp(int16_t position, int16_t mid_y,
+                             int16_t plot_top, int16_t plot_bot)
+{
+    int min_position = (int)mid_y - (int)plot_bot + 3;
+    int max_position = (int)mid_y - (int)plot_top - 2;
+    if (min_position > max_position) min_position = max_position = (int)mid_y;
+    if (position < min_position) position = (int16_t)min_position;
+    if (position > max_position) position = (int16_t)max_position;
+    return position;
+}
+
+void scope_adjust_position(channel_state_t *ch, int direction, int16_t mid_y,
+                           int16_t plot_top, int16_t plot_bot)
+{
+    int position = scope_position_clamp(ch->position, mid_y, plot_top, plot_bot);
+    if (direction > 0) position += 4;
+    if (direction < 0) position -= 4;
+    position = scope_position_clamp((int16_t)position, mid_y, plot_top, plot_bot);
+    ch->position = (int16_t)position;
+}
+
+int16_t scope_position_trace_y(int y, int16_t position,
+                               int16_t y_top, int16_t y_bot)
+{
+    int yy = (int)y - (int)position;
+    if (yy < y_top) yy = y_top;
+    if (yy >= y_bot) yy = (int)y_bot - 1;
+    return (int16_t)yy;
 }
 
 void scope_adjust_timebase(scope_state_t *s, int direction)

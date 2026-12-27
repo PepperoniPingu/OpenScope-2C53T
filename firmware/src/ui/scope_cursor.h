@@ -43,14 +43,10 @@
  *
  * WHY THE VERTICAL MAP IS AN ARGUMENT
  * -----------------------------------
- * Pixels mean a fixed number of ADC counts only in the TRUE-SCALE render
- * path. The default path is autofit, which rescales every frame from the
- * record's own min/max, so pixels-per-count is a property of the frame that
- * was drawn, not of the hardware. The renderer therefore reports the
- * transform it used (see scope_ui.c) and this module converts with THAT.
- * Assuming the fixed transform while autofit is on the screen would be a
- * plausible wrong number of exactly the kind this module exists to stop —
- * and it is what the old code did.
+ * Pixels mean a fixed number of ADC counts in the fixed volts/div render
+ * path. The renderer therefore reports the transform it used (see scope_ui.c)
+ * and this module converts with THAT. Assuming a different transform would be
+ * a plausible wrong number of exactly the kind this module exists to stop.
  *
  * Host-testable: no hardware, no RTOS. See tests/test_scope_cursor.c.
  */
@@ -65,13 +61,9 @@ extern "C" {
 #endif
 
 /*
- * One screen column is one sample. This is a property of the RENDERER —
- * draw_channel_autofit()/draw_channel_fixed() plot buf[x] at column x — not
- * of the capture. scope_ui.c carries a compile-time assertion tying the two
- * together, so changing the plot without changing this is a build error
- * rather than a silently wrong dt.
+ * Horizontal cursor conversion uses the renderer's current samples-per-pixel
+ * ratio from scope_timebase_samples_per_pixel(); it is not a fixed constant.
  */
-#define SCOPE_CURSOR_SAMPLES_PER_PIXEL   1.0f
 
 /* What a reading is expressed in. */
 typedef enum {

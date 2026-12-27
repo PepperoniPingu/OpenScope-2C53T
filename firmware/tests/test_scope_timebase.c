@@ -152,8 +152,8 @@ static void test_derived_quantities(void)
         CHECK(fabsf(scope_timebase_seconds_per_sample(c) * fs - 1.0f) < 1e-6f,
               "code 0x%02X: s/sample must be 1/fs", c);
         CHECK(fabsf(scope_timebase_seconds_per_div(c) * fs /
-                    SCOPE_TIMEBASE_SAMPLES_PER_DIV - 1.0f) < 1e-6f,
-              "code 0x%02X: s/div must be samples-per-div / fs", c);
+                    scope_timebase_samples_per_div(c) - 1.0f) < 1e-6f,
+              "code 0x%02X: s/div must match the standard samples-per-div mapping", c);
         CHECK(fabsf(scope_timebase_hz_from_period(c, 100.0f) / (fs / 100.0f) - 1.0f) < 1e-6f,
               "code 0x%02X: Hz must be fs / period_samples", c);
     }
@@ -168,18 +168,18 @@ static void test_derived_quantities(void)
 static void test_labels(void)
 {
     const struct { uint8_t code; const char *want; } lbl[] = {
-        { 0x04, "256ns" },   /* 32 / 125 MS/s */
-        { 0x05, OWN ? "512ns" : "640ns" },
-        { 0x06, "1.28us" },
-        { 0x07, "2.56us" },
-        { 0x08, "6.40us" },
-        { 0x09, "12.8us" },
-        { 0x0A, "25.6us" },
-        { 0x0B, "64.0us" },
-        { 0x0C, "128us" },
-        { 0x0E, "640us" },
-        { 0x0F, "1.28ms" },
-        { 0x10, "2.56ms" },
+        { 0x04, "200ns" },
+        { 0x05, "500ns" },
+        { 0x06, "1us" },
+        { 0x07, "2us" },
+        { 0x08, "5us" },
+        { 0x09, "10us" },
+        { 0x0A, "20us" },
+        { 0x0B, "50us" },
+        { 0x0C, "100us" },
+        { 0x0E, "500us" },
+        { 0x0F, "1ms" },
+        { 0x10, "2ms" },
     };
     char buf[16];
     for (unsigned i = 0; i < sizeof(lbl) / sizeof(lbl[0]); i++) {

@@ -318,13 +318,18 @@ void     dac_output_stop(void)           {}
 void     scope_trigger_dac_init(void)           {}
 void     scope_trigger_dac_raw(uint16_t c)      { (void)c; }
 uint16_t scope_trigger_dac_last(void)           { return 2048; }
+uint16_t scope_trigger_dac_read(void)           { return 2048; }
 void     scope_trigger_ch2_init(void)           {}
 void     scope_trigger_ch2_raw(uint16_t c)      { (void)c; }
 uint16_t scope_trigger_ch2_last(void)           { return 2048; }
-bool     usb_debug_connected(void)              { return true; }   /* no auto power-off */
+uint16_t scope_trigger_ch2_read(void)           { return 2048; }
+static bool usb_connected = true;
+bool     usb_debug_connected(void)              { return usb_connected; }
+void     sim_hw_set_usb(int connected)          { usb_connected = connected != 0; }
 
 void sim_hw_init(void)
 {
+    usb_connected = true;
     GPIOC->idt |= 1u << 8;              /* POWER (PC8) is active low */
     fpga.initialized = true;
     rate_idx = scope_state_get()->timebase_idx;

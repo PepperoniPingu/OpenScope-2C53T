@@ -33,6 +33,7 @@ FEATURES ?= FFT
 C_SOURCES  = src/main.c
 C_SOURCES += src/drivers/lcd.c
 C_SOURCES += src/ui/status_bar.c
+C_SOURCES += src/ui/popup_ui.c
 C_SOURCES += src/ui/scope_ui.c
 C_SOURCES += src/ui/meter_ui.c
 C_SOURCES += src/ui/softkey.c
@@ -52,6 +53,7 @@ C_SOURCES += src/dsp/trig_pos.c
 C_SOURCES += src/dsp/trig_level.c
 C_SOURCES += src/ui/scope_measure.c
 C_SOURCES += src/ui/scope_cal.c
+C_SOURCES += src/ui/scope_factory_cal.c
 C_SOURCES += src/ui/scope_timebase.c
 C_SOURCES += src/ui/scope_cursor.c
 C_SOURCES += src/ui/scope_freq.c
@@ -587,6 +589,16 @@ test-scope-cal: $(BUILD_DIR)/test_scope_cal $(BUILD_DIR)/test_scope_cal_scaled
 	$(BUILD_DIR)/test_scope_cal
 	$(BUILD_DIR)/test_scope_cal_scaled
 
+$(BUILD_DIR)/test_scope_factory_cal: tests/test_scope_factory_cal.c \
+		src/ui/scope_factory_cal.c src/ui/scope_factory_cal.h \
+		src/dsp/trig_level.c src/dsp/trig_level.h src/ui/scope_geom.h | $(BUILD_DIR)
+	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -Isrc/ui -Isrc/dsp -Isrc/drivers \
+		$< src/ui/scope_factory_cal.c src/dsp/trig_level.c -lm -o $@
+
+.PHONY: test-scope-factory-cal
+test-scope-factory-cal: $(BUILD_DIR)/test_scope_factory_cal
+	$<
+
 $(BUILD_DIR)/test_fw_loader: tests/test_fw_loader.c src/drivers/fw_loader.c src/drivers/fw_loader.h | $(BUILD_DIR)
 	$(HOST_CC) -std=gnu11 -Wall -Wextra -DFW_LOADER_HOST_TEST -Isrc/drivers $< src/drivers/fw_loader.c -o $@
 
@@ -884,9 +896,10 @@ $(BUILD_DIR)/test_shmem_layout_cmsis: tests/test_shmem_layout.c src/dsp/shared_m
 # Real tables, bar component, scope state and fonts; hardware actions stubbed.
 $(BUILD_DIR)/test_scope_softkey: tests/test_scope_softkey.c src/ui/scope_softkey.c src/ui/scope_softkey.h \
                                  src/ui/scope_strip.c src/ui/scope_strip.h src/ui/softkey.c src/ui/softkey.h src/ui/scope_state.c src/ui/theme.c \
+                                 src/dsp/trig_level.c src/dsp/trig_level.h \
                                  src/fonts/font.c src/fonts/font_small.c src/fonts/font_medium.c | $(BUILD_DIR)
 	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -DFEATURE_FFT -Isrc/ui -Isrc/fonts -Isrc/drivers -Isrc/dsp \
-		$< src/ui/scope_softkey.c src/ui/scope_strip.c src/ui/softkey.c src/ui/scope_state.c src/ui/scope_layout.c src/ui/theme.c \
+		$< src/ui/scope_softkey.c src/ui/scope_strip.c src/ui/softkey.c src/ui/scope_state.c src/ui/scope_layout.c src/ui/theme.c src/dsp/trig_level.c \
 		src/fonts/font.c src/fonts/font_small.c src/fonts/font_medium.c -lm -o $@
 
 .PHONY: test-scope-softkey
@@ -916,6 +929,14 @@ $(BUILD_DIR)/test_trig_level: tests/test_trig_level.c src/dsp/trig_level.c src/d
 
 .PHONY: test-trig-level
 test-trig-level: $(BUILD_DIR)/test_trig_level
+	$<
+
+$(BUILD_DIR)/test_scope_position: tests/test_scope_position.c src/ui/scope_state.c src/ui/scope_state.h \
+                                  src/ui/scope_geom.h | $(BUILD_DIR)
+	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -Isrc/ui -Isrc/drivers $< src/ui/scope_state.c -o $@
+
+.PHONY: test-scope-position
+test-scope-position: $(BUILD_DIR)/test_scope_position
 	$<
 
 # Softkeys setting (Always / Auto-hide / Off): when the bar is up, what a press

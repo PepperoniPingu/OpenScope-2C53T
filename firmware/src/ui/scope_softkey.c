@@ -119,13 +119,10 @@ static void skv_trig_slope(char *b, uint8_t n)
     snprintf(b, n, "CH%c %c", ss->trigger.source == TRIG_SRC_CH2 ? '2' : '1',
              ss->trigger.edge == TRIG_RISING ? '^' : 'v');
 }
-/* The code in force on the wire (reg 0x08), not a recomputation from the
- * level: the inert-controls lesson. */
+/* Format the wire level in the same voltage coordinates as the graph. */
 static void skv_trig_level(char *b, uint8_t n)
 {
-    const unsigned q = (unsigned)scope_key_trig_q4();
-    if (q & 15u) snprintf(b, n, "%u.%02u", q >> 4, (q & 15u) * 100u / 16u);
-    else         snprintf(b, n, "code %u", q >> 4);
+    scope_key_trig_level_format(b, n);
 }
 /* Lit only while the arrows really set the level: the time view, no cursors
  * (cursors take the arrows first). */

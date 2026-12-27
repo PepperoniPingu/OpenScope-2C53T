@@ -16,7 +16,7 @@
  *      edited on its own to "fix" a reading fails.
  *   4. The claims the tiers rest on hold: the units agree, the channels
  *      agree, and the ranges form the 1-2-5 ladder the header states.
- *   5. Labels are derived from the gain rather than hardcoded, and mark
+ *   5. Calibrated diagnostic labels are derived from the gain and mark
  *      provisional entries.
  */
 
@@ -190,15 +190,14 @@ static void test_volts_per_div_is_derived(void)
 {
     for (uint8_t ch = 1; ch <= 2; ch++) {
         for (uint8_t r = 0; r < SCOPE_CAL_RANGE_COUNT; r++) {
-            const float want = scope_cal_volts_per_count(ch, r) *
-                               SCOPE_CAL_COUNTS_PER_DIV;
+            const float want = scope_standard_vdiv_bnc(r) * scope_cal_probe_factor(ch);
             CHECK(fabsf(scope_cal_volts_per_div(ch, r) - want) < 1e-6f,
-                  "ch%u r%u: volts/div must be gain * counts-per-div", ch, r);
+                  "ch%u r%u: volts/div must be the standard setting at the probe tip", ch, r);
         }
     }
 }
 
-static void test_labels(void)
+static void test_calibrated_labels(void)
 {
     char buf[16];
 
@@ -217,23 +216,23 @@ static void test_labels(void)
      * rows test's job, and only the format and marking are checked here. */
     const int unity = (SCOPE_CAL_SOURCE_SCALE == 1.0f);
 
-    /* 39.63 mV/count * 1.0 source scale * 32 counts/div = 1.268 V/div. */
-    CHECK(!unity || strcmp(buf, "1.27V") == 0,
-          "r6 label should be derived as 1.27V, got \"%s\"", buf);
+    /* Standard 1 V/div setting. */
+    CHECK(!unity || strcmp(buf, "1V") == 0,
+          "r6 label should be the standard 1V setting, got \"%s\"", buf);
 
     /* Provisional -> same number, marked. */
     scope_cal_range_label(1, 9, buf, sizeof(buf));
     CHECK(buf[0] == '~', "r9 is PROVISIONAL and must be marked, got \"%s\"", buf);
 
-    /* Sub-volt divisions read in mV. 19.92 * 32 = 637.4 mV. */
+    /* Standard 500 mV/div setting. */
     scope_cal_range_label(1, 5, buf, sizeof(buf));
-    CHECK(!unity || strcmp(buf, "637mV") == 0,
-          "r5 label should be derived as 637mV, got \"%s\"", buf);
+    CHECK(!unity || strcmp(buf, "500mV") == 0,
+          "r5 label should be the standard 500mV setting, got \"%s\"", buf);
 
-    /* The most sensitive range. 0.4028 * 32 = 12.9 mV. */
+    /* Standard 10 mV/div setting. */
     scope_cal_range_label(1, 0, buf, sizeof(buf));
-    CHECK(!unity || strcmp(buf, "13mV") == 0,
-          "r0 label should be derived as 13mV, got \"%s\"", buf);
+    CHECK(!unity || strcmp(buf, "10mV") == 0,
+          "r0 label should be the standard 10mV setting, got \"%s\"", buf);
 
     /*
      * And the point of the whole exercise: the derived label must NOT equal
@@ -249,32 +248,6 @@ static void test_labels(void)
     char small[3];
     scope_cal_range_label(1, 9, small, sizeof(small));
     CHECK(small[2] == '\0', "label must NUL-terminate within a 3-byte buffer");
-}
-
-/* The true-scale render gate (M3) must agree, range for range, with whether a
- * volts/div exists: calibrated -> render true scale; NONE / out-of-domain ->
- * autofit. If these two ever disagree, the grid would claim a volts/div the
- * badges refuse to print (or vice versa) — the exact class of inconsistency
- * scope_cal exists to prevent. */
-static void test_true_scale_gate_matches_calibration(void)
-{
-    for (uint8_t ch = 1; ch <= 2; ch++) {
-        for (uint8_t r = 0; r < SCOPE_CAL_RANGE_COUNT; r++) {
-            int ok   = scope_cal_true_scale_ok(ch, r);
-            int cal  = scope_cal_volts_per_count(ch, r) > 0.0f;
-            CHECK(!!ok == cal,
-                  "ch%u r%u: true_scale_ok(%d) must match has-cal(%d)",
-                  ch, r, ok, cal);
-        }
-        /* Every range has a gain since 2026-11-27 -> true scale everywhere. */
-        for (uint8_t r = 0; r < SCOPE_CAL_RANGE_COUNT; r++)
-            CHECK(scope_cal_true_scale_ok(ch, r),
-                  "ch%u r%u: a calibrated range must render true scale", ch, r);
-    }
-    /* Out-of-domain is a refusal, same as everywhere else in this module. */
-    CHECK(!scope_cal_true_scale_ok(0, 6), "ch0 must not render true scale");
-    CHECK(!scope_cal_true_scale_ok(1, SCOPE_CAL_RANGE_COUNT),
-          "range past the end must not render true scale");
 }
 
 /* Probe factor (2026-10-03): the readout scales, the calibration table does
@@ -307,8 +280,6 @@ static void test_probe_factor(void)
     }
     CHECK(scope_cal_volts_per_count(2, SCOPE_CAL_RANGE_COUNT) == 0.0f,
           "no calibration stays 0 at 10x");
-    CHECK(scope_cal_true_scale_ok(2, r), "true-scale gate unaffected by the probe");
-
     scope_cal_set_probe_source(probe_bad);
     CHECK(scope_cal_volts_per_count(2, r) == v2, "a nonsense factor falls back to 1");
     scope_cal_set_probe_source(NULL);
@@ -325,13 +296,12 @@ int main(void)
 #endif
     test_every_range_has_a_gain();
     test_out_of_domain_arguments();
-    test_true_scale_gate_matches_calibration();
     test_rows_follow_the_rule();
     test_the_units_agree();
     test_measured_tier_claims_hold();
     test_provisional_ranges_still_produce_a_number();
     test_volts_per_div_is_derived();
-    test_labels();
+    test_calibrated_labels();
     test_probe_factor();
 
     if (failures == 0) {

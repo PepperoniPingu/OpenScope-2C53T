@@ -135,18 +135,19 @@ scope_cal_tier_t scope_cal_get_tier(uint8_t ch, uint8_t range_idx)
     return tier_by_range[range_idx];
 }
 
-float scope_cal_volts_per_div(uint8_t ch, uint8_t range_idx)
+static const float standard_vdiv_bnc[SCOPE_CAL_RANGE_COUNT] = {
+    0.010f, 0.020f, 0.050f, 0.100f, 0.200f,
+    0.500f, 1.0f, 2.0f, 5.0f, 10.0f
+};
+
+float scope_standard_vdiv_bnc(uint8_t range_idx)
 {
-    return scope_cal_volts_per_count(ch, range_idx) * SCOPE_CAL_COUNTS_PER_DIV;
+    return range_idx < SCOPE_CAL_RANGE_COUNT ? standard_vdiv_bnc[range_idx] : 0.0f;
 }
 
-int scope_cal_true_scale_ok(uint8_t ch, uint8_t range_idx)
+float scope_cal_volts_per_div(uint8_t ch, uint8_t range_idx)
 {
-    /* Same gate the labels and badges use: a range has a volts meaning exactly
-     * when its gain is > 0. Deriving it from the gain (not the tier table)
-     * keeps the two from drifting apart, for the same reason
-     * scope_cal_get_tier() does. */
-    return scope_cal_volts_per_count(ch, range_idx) > 0.0f;
+    return scope_standard_vdiv_bnc(range_idx) * scope_cal_probe_factor(ch);
 }
 
 static void format_range_label(uint8_t ch, uint8_t range_idx, float v,
@@ -173,7 +174,15 @@ static void format_range_label(uint8_t ch, uint8_t range_idx, float v,
         snprintf(out, n, "%s%umV", mark, (unsigned)(v * 1000.0f + 0.5f));
     } else {
         const unsigned centivolts = (unsigned)(v * 100.0f + 0.5f);
-        snprintf(out, n, "%s%u.%02uV", mark, centivolts / 100u, centivolts % 100u);
+        if (centivolts % 100u == 0u) {
+            snprintf(out, n, "%s%uV", mark, centivolts / 100u);
+        } else if (centivolts % 10u == 0u) {
+            snprintf(out, n, "%s%u.%uV", mark, centivolts / 100u,
+                     (centivolts % 100u) / 10u);
+        } else {
+            snprintf(out, n, "%s%u.%02uV", mark, centivolts / 100u,
+                     centivolts % 100u);
+        }
     }
 }
 
@@ -184,7 +193,5 @@ void scope_cal_range_label(uint8_t ch, uint8_t range_idx, char *out, uint32_t n)
 
 void scope_cal_range_label_bnc(uint8_t ch, uint8_t range_idx, char *out, uint32_t n)
 {
-    format_range_label(ch, range_idx,
-                       scope_cal_mv_per_count(ch, range_idx) / 1000.0f * SCOPE_CAL_COUNTS_PER_DIV,
-                       out, n);
+    format_range_label(ch, range_idx, scope_standard_vdiv_bnc(range_idx), out, n);
 }

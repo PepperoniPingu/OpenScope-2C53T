@@ -118,6 +118,11 @@ uint16_t scope_trigger_dac_last(void)
     return last_code;
 }
 
+uint16_t scope_trigger_dac_read(void)
+{
+    return (uint16_t)(DAC_DHR12R1 & 0x0FFFu);
+}
+
 /* ── CH2 trigger reference: TMR13 CH1 PWM-DAC ────────────────────────────────
  * TMR13 base 0x40001C00 (register offsets confirmed against at32f403a_407_tmr.h).
  * Values from stock master_init 0x0802B0FE..0x0802B34E; see scope_trigger.h. */
@@ -183,4 +188,9 @@ void scope_trigger_ch2_set(int range, int level)
 uint16_t scope_trigger_ch2_last(void)
 {
     return ch2_last_code;
+}
+
+uint16_t scope_trigger_ch2_read(void)
+{
+    return (uint16_t)(TMR13_C1DT & 0x0FFFu);
 }

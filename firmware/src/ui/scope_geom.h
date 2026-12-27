@@ -9,11 +9,11 @@
  * bottom edge, which is exactly the change that would have left one of them
  * behind.
  *
- * The plot shows 256 ADC counts top to bottom whatever its height ("true
+ * The plot shows 200 ADC counts top to bottom whatever its height ("true
  * volts/div", scope_cal.h). Below it sit the measurement strip (two rows,
  * one per channel, slice 2 of P2, 2026-12-16) and the softkey bar, which
- * leaves 168 px: 8 divisions of 21 px, 32 counts per division, the same
- * SCOPE_CAL_COUNTS_PER_DIV as the 206 px plot had (26 px x 256/206 = 32.3)
+ * leaves 168 px: 8 divisions of 21 px, 25 counts per division, the same
+ * SCOPE_CAL_COUNTS_PER_DIV as the 206 px plot had (26 px x 200/206 = 25.2)
  * and slice 1's 192 px (24 px). Any height that is a multiple of 8 keeps
  * the volts/div labels' meaning; scope_ui.c asserts it at compile time.
  *
@@ -26,6 +26,7 @@
 #define SCOPE_GEOM_H
 
 #include "lcd.h"            /* LCD_WIDTH, LCD_HEIGHT */
+#include <stdint.h>
 
 #define SCOPE_PLOT_TOP      18                          /* below the status bar */
 #define SCOPE_STRIP_ROW_H   12                          /* font_small's height */
@@ -48,5 +49,21 @@ extern uint16_t g_scope_vis_bot;
 /* trigger.level is in rows of the SHORT plot whatever the plot is now, so a
  * level keeps its voltage (and its saved value) when the layout changes. */
 #define SCOPE_LEVEL_SPAN    (SCOPE_PLOT_BOT_SHORT - SCOPE_PLOT_TOP)
+
+/* Fixed volts/div transform. `v` and `center_q8` are in 1/256 ADC counts.
+ * The whole plot spans 200 counts (8 divisions of 25 counts), independent of
+ * the selected band height. */
+static inline int scope_fixed_y_unclamped(int v, int32_t center_q8,
+                                          int16_t y_top, int16_t y_bot,
+                                          int plot_h)
+{
+    const int y_mid = ((int)y_top + (int)y_bot) / 2;
+    return y_mid - ((v - center_q8) * plot_h) / (200 * 256);
+}
+
+static inline float scope_fixed_counts_per_pixel(int plot_h)
+{
+    return 200.0f / (float)plot_h;
+}
 
 #endif /* SCOPE_GEOM_H */

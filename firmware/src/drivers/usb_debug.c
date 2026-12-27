@@ -2880,7 +2880,7 @@ static void cmd_fpga_scope_hpos(const char *args)
                      (long)(fpga_acq_pos_samples_after() < 0 ? 512 : fpga_acq_pos_samples_after()));
 }
 
-/* `fpga scope edge [rising|falling]` — the same field Settings -> Trigger Edge
+/* `fpga scope edge [rising|falling]` — the same field as the scope Trigger softkey
  * sets; it steers the display's soft trigger and the MCU edge filter. */
 static void cmd_fpga_scope_edge(const char *args)
 {
@@ -3500,44 +3500,6 @@ static void cmd_fpga_scope_timebase(const char *args)
                      (unsigned)fpga_acq_rate_idx_get(),
                      (unsigned long)(scope_timebase_sample_rate(ss->timebase_idx) + 0.5f),
                      lbl);
-}
-
-/* `fpga scope graticule [auto|true|toggle]` — the M3 seam. Choose whether the
- * live trace is drawn at TRUE volts/div (one grid division == the volts/div the
- * status bar prints, on calibrated ranges) or AUTOFIT (scaled to fill the band,
- * so the grid is a position reference only). Autofit at boot; this flips it on
- * the bench without a rebuild. True scale needs a centred baseline, so it also
- * prints which ranges will honour it and the reminder to center first. */
-static void cmd_fpga_scope_graticule(const char *args)
-{
-    while (*args == ' ') args++;
-    scope_state_t *ss = scope_state_get();
-
-    if (strncmp(args, "true", 4) == 0)        ss->true_scale = true;
-    else if (strncmp(args, "auto", 4) == 0)   ss->true_scale = false;
-    else if (strncmp(args, "toggle", 6) == 0) ss->true_scale = !ss->true_scale;
-    else if (*args) {
-        usb_send_str("usage: fpga scope graticule [auto|true|toggle]\r\n");
-        return;
-    }
-
-    usb_debug_printf("graticule: %s\r\n",
-                     ss->true_scale ? "TRUE SCALE (grid == volts/div)"
-                                    : "autofit (grid == position only)");
-    if (ss->true_scale) {
-        char l1[12], l2[12];
-        scope_cal_range_label(1u, ss->ch1.vdiv_idx, l1, sizeof(l1));
-        scope_cal_range_label(2u, ss->ch2.vdiv_idx, l2, sizeof(l2));
-        usb_debug_printf("  CH1 rng %u -> %s/div %s\r\n",
-                         (unsigned)ss->ch1.vdiv_idx, l1,
-                         scope_cal_true_scale_ok(1u, ss->ch1.vdiv_idx)
-                             ? "" : "(no cal -> autofit)");
-        usb_debug_printf("  CH2 rng %u -> %s/div %s\r\n",
-                         (unsigned)ss->ch2.vdiv_idx, l2,
-                         scope_cal_true_scale_ok(2u, ss->ch2.vdiv_idx)
-                             ? "" : "(no cal -> autofit)");
-        usb_send_str("  center the baseline first: `fpga scope center`\r\n");
-    }
 }
 
 /* `fpga scope softtrig [on|off|toggle]` — the software display trigger. When on
@@ -8633,8 +8595,6 @@ static const shell_cmd_t shell_cmds[] = {
           "fpga scope measure [reps]       Badge values raw (uV/permille/mHz) for bench validation\r\n"),
     CMD_A("fpga scope freq", cmd_fpga_scope_freq, 0,
           "fpga scope freq [n]             Run the shipped frequency estimator n times, with diagnostics\r\n"),
-    CMD_A("fpga scope graticule", cmd_fpga_scope_graticule, 0,
-          "fpga scope graticule [auto|true|toggle]  Trace at true volts/div vs autofit-to-band\r\n"),
     CMD_A("fpga scope softtrig", cmd_fpga_scope_softtrig, 0,
           "fpga scope softtrig [on|off|toggle]      Lock trace to trigger crossing vs free-run\r\n"),
     CMD_V("settings", cmd_settings, SC_EXACT,

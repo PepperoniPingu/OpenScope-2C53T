@@ -83,7 +83,7 @@ void scope_key_mask(void)
 void scope_key_readout(void)   { actions++; scope_strip_preset_cycle(); }
 void scope_key_view(void)      { actions++; scope_view = (scope_view_t)((scope_view + 1) % SCOPE_VIEW_COUNT); }
 void scope_key_fft_window(void){ actions++; g_fft.window = (fft_window_t)((g_fft.window + 1) % FFT_WINDOW_COUNT); }
-int32_t scope_key_trig_q4(void) { return 254 * 16; }   /* the widest code text */
+void scope_key_trig_level_format(char *out, size_t n) { snprintf(out, n, "1.00V"); }
 
 /* ── helpers ──────────────────────────────────────────────────────── */
 #define CELL_TEXT_W  (SOFTKEY_CELL_W - 1 - 4)       /* cell, minus divider and left padding */
@@ -233,24 +233,31 @@ int main(void)
 
     /* 5: the channel keys. */
     {
-        char pb[24];
-        reset_world();
-        scope_state_t *ss = scope_state_get();
-        ss->ch2.enabled = false;
-        scope_channel_key(1, pb, sizeof pb);
-        CHECK(ss->ch2.enabled && active_channel == 1 && scope_menu_get() == SCOPE_MENU_CHANNEL,
-              "CH2 off -> press: want on, selected, menu open (popup '%s')", pb);
-        scope_channel_key(0, pb, sizeof pb);
-        CHECK(ss->ch1.enabled && active_channel == 0 && scope_menu_get() == SCOPE_MENU_CHANNEL,
-              "CH1 on, CH2's menu open -> CH1: want CH1 selected and its menu");
-        scope_channel_key(0, pb, sizeof pb);
-        CHECK(!ss->ch1.enabled && scope_menu_get() == SCOPE_MENU_MAIN && active_channel == 1,
-              "CH1 with its menu open -> press: want CH1 off, main bar, CH2 selected (popup '%s')", pb);
-        CHECK(strcmp(pb, "CH1 off") == 0, "popup reads '%s'", pb);
-        scope_menu_reset();
-        scope_channel_key(1, pb, sizeof pb);
-        CHECK(ss->ch2.enabled && scope_menu_get() == SCOPE_MENU_CHANNEL,
-              "CH2 on, menu closed -> press: want its menu, NOT off");
+        char pb[24], want[24];
+        for (uint8_t ch = 0; ch < 2; ch++) {
+            reset_world();
+            scope_state_t *ss = scope_state_get();
+            channel_state_t *c = ch ? &ss->ch2 : &ss->ch1;
+            c->enabled = false;
+
+            scope_channel_key(ch, pb, sizeof pb);
+            snprintf(want, sizeof want, "CH%u on", (unsigned)ch + 1u);
+            CHECK(c->enabled && active_channel == ch && scope_menu_get() == SCOPE_MENU_CHANNEL,
+                  "CH%u off -> first press: want on and its menu open", ch + 1);
+            CHECK(strcmp(pb, want) == 0, "CH%u first popup reads '%s', want '%s'", ch + 1, pb, want);
+
+            scope_channel_key(ch, pb, sizeof pb);
+            snprintf(want, sizeof want, "CH%u off", (unsigned)ch + 1u);
+            CHECK(!c->enabled && scope_menu_get() == SCOPE_MENU_MAIN,
+                  "CH%u with its menu open -> second press: want off and main bar", ch + 1);
+            CHECK(strcmp(pb, want) == 0, "CH%u second popup reads '%s', want '%s'", ch + 1, pb, want);
+
+            scope_channel_key(ch, pb, sizeof pb);
+            snprintf(want, sizeof want, "CH%u on", (unsigned)ch + 1u);
+            CHECK(c->enabled && active_channel == ch && scope_menu_get() == SCOPE_MENU_CHANNEL,
+                  "CH%u off -> next press: want on and its menu open", ch + 1);
+            CHECK(strcmp(pb, want) == 0, "CH%u next popup reads '%s', want '%s'", ch + 1, pb, want);
+        }
     }
 
     /* 6: who owns the arrows. */
@@ -341,6 +348,8 @@ int main(void)
         scope_state_get()->trigger.edge = TRIG_FALLING;
         scope_softkey_bar()->key[1].value(v, sizeof v);
         CHECK(strcmp(v, "CH2 v") == 0, "Slope reads '%s' for CH2 falling", v);
+        scope_softkey_bar()->key[2].value(v, sizeof v);
+        CHECK(strcmp(v, "1.00V") == 0, "Level reads '%s', want the formatted voltage '1.00V'", v);
     }
 
     /* Negative controls: the checks must be able to fail. */

@@ -24,6 +24,13 @@
 #include "queue.h"
 #include "ui.h"  /* for button_id_t */
 
+/* Queue items retain the button id in the low bits. Hold-capable buttons use
+ * a flagged hold event; ordinary injected presses remain unflagged. */
+#define BUTTON_ID_MASK       0x1Fu
+#define BUTTON_EVENT_HOLD    0x20u
+#define BUTTON_HOLD_TICKS    350u  /* 700ms at the 500Hz scan rate */
+#define BUTTON_HOLD_MS       (BUTTON_HOLD_TICKS * 2u)
+
 /*
  * Initialize TMR3 at 500Hz and configure GPIO for matrix scanning.
  * Confirmed button presses are sent as button_id_t values to the

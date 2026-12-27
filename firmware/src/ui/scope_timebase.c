@@ -273,6 +273,22 @@ scope_tb_tier_t scope_timebase_get_tier(uint8_t code)
     return tier_by_code[code];
 }
 
+/* Standard front-panel time/div settings. The measured sample_rate table
+ * above remains the source for frequency and period calculations. */
+static const float standard_s_div[SCOPE_TIMEBASE_CODE_COUNT] = {
+    200e-9f, 200e-9f, 200e-9f, 200e-9f, 200e-9f,
+    500e-9f, 1e-6f, 2e-6f, 5e-6f, 10e-6f, 20e-6f,
+    50e-6f, 100e-6f, 200e-6f, 500e-6f, 1e-3f, 2e-3f,
+    5e-3f, 10e-3f, 20e-3f, 50e-3f
+};
+
+static const char *const standard_s_div_label[SCOPE_TIMEBASE_CODE_COUNT] = {
+    "200ns", "200ns", "200ns", "200ns", "200ns",
+    "500ns", "1us", "2us", "5us", "10us", "20us",
+    "50us", "100us", "200us", "500us", "1ms", "2ms",
+    "5ms", "10ms", "20ms", "50ms"
+};
+
 float scope_timebase_seconds_per_sample(uint8_t code)
 {
     const float fs = scope_timebase_sample_rate(code);
@@ -281,8 +297,21 @@ float scope_timebase_seconds_per_sample(uint8_t code)
 
 float scope_timebase_seconds_per_div(uint8_t code)
 {
-    return scope_timebase_seconds_per_sample(code) *
-           SCOPE_TIMEBASE_SAMPLES_PER_DIV;
+    if (code >= SCOPE_TIMEBASE_CODE_COUNT || scope_timebase_sample_rate(code) <= 0.0f)
+        return 0.0f;
+    return standard_s_div[code];
+}
+
+float scope_timebase_samples_per_div(uint8_t code)
+{
+    if (code >= SCOPE_TIMEBASE_CODE_COUNT) return 0.0f;
+    return standard_s_div[code] * scope_timebase_sample_rate(code);
+}
+
+float scope_timebase_samples_per_pixel(uint8_t code)
+{
+    const float samples_per_div = scope_timebase_samples_per_div(code);
+    return samples_per_div > 0.0f ? samples_per_div / SCOPE_HORIZONTAL_GRID_PX : 1.0f;
 }
 
 float scope_timebase_hz_from_period(uint8_t code, float period_samples)
@@ -297,43 +326,12 @@ float scope_timebase_hz_from_period(uint8_t code, float period_samples)
 
 void scope_timebase_label(uint8_t code, char *out, uint32_t n)
 {
-    if (out == NULL || n == 0u)
-        return;
-
-    const float s = scope_timebase_seconds_per_div(code);
-
-    if (s <= 0.0f) {
-        /* No rate. The grid has no time meaning on this code, and saying so is
-         * the point — a nominal label here would be the defect this module
-         * exists to remove. */
+    if (out == NULL || n == 0u) return;
+    if (code >= SCOPE_TIMEBASE_CODE_COUNT || scope_timebase_sample_rate(code) <= 0.0f) {
         snprintf(out, n, "--");
         return;
     }
 
-    const char *mark =
-        (scope_timebase_get_tier(code) == SCOPE_TB_PROVISIONAL) ? "~" : "";
-
-    /* Integer formatting throughout: the shell and the LCD both build against
-     * nano.specs, which has no float printf. */
-    /* Sub-microsecond and low-microsecond steps exist since EXP-74 (0x04 is
-     * 256 ns/div), so the microsecond range keeps significant digits. */
-    if (s < 1e-6f) {
-        snprintf(out, n, "%s%uns", mark, (unsigned)(s * 1e9f + 0.5f));
-    } else if (s < 1e-5f) {
-        const unsigned c = (unsigned)(s * 1e8f + 0.5f);
-        snprintf(out, n, "%s%u.%02uus", mark, c / 100u, c % 100u);
-    } else if (s < 1e-4f) {
-        const unsigned d = (unsigned)(s * 1e7f + 0.5f);
-        snprintf(out, n, "%s%u.%uus", mark, d / 10u, d % 10u);
-    } else if (s < 1e-3f) {
-        snprintf(out, n, "%s%uus", mark, (unsigned)(s * 1e6f + 0.5f));
-    } else if (s < 1.0f) {
-        const unsigned hundredths_ms = (unsigned)(s * 1e5f + 0.5f);
-        snprintf(out, n, "%s%u.%02ums", mark,
-                 hundredths_ms / 100u, hundredths_ms % 100u);
-    } else {
-        const unsigned hundredths_s = (unsigned)(s * 100.0f + 0.5f);
-        snprintf(out, n, "%s%u.%02us", mark,
-                 hundredths_s / 100u, hundredths_s % 100u);
-    }
+    const char *mark = scope_timebase_get_tier(code) == SCOPE_TB_PROVISIONAL ? "~" : "";
+    snprintf(out, n, "%s%s", mark, standard_s_div_label[code]);
 }

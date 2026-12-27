@@ -15,6 +15,7 @@
 #include "../ui/scope_mask.h"
 #include "input_handler.h"
 #include "ui.h"
+#include "popup_ui.h"
 #include "softkey.h"
 #include "scope_softkey.h"
 #include "scope_strip.h"
@@ -23,6 +24,8 @@
 #include "scope_state.h"
 #include "scope_layout.h"
 #include "scope_cal.h"
+#include "scope_factory_cal.h"
+#include "scope_trigger.h"
 #include "../ui/scope_timebase.h"
 #include "../dsp/trig_pos.h"
 #include "../dsp/trig_level.h"
@@ -69,38 +72,10 @@ static uint32_t settings_now_ms(void)
  * Oscilloscope settings Left/Right handler
  * ═══════════════════════════════════════════════════════════════════ */
 
-static void channel_cycle_coupling(uint8_t ch, channel_state_t *c, const char *name,
-                                   char *pb, size_t n);
-
 static void osc_settings_adjust(int dir)
 {
-    scope_state_t *ss = scope_state_get();
     switch (settings_sub_selected) {
-    case 0: /* CH1 Coupling -- the relay, DC <-> AC; two states, so dir is moot */
-        { char t[24]; channel_cycle_coupling(0, &ss->ch1, "CH1", t, sizeof(t)); }
-        break;
-    case 1: /* CH1 Probe */
-        ss->ch1.probe = (probe_t)((ss->ch1.probe + PROBE_COUNT + dir) % PROBE_COUNT);
-        break;
-    case 2: /* CH1 20M Limit -- no hardware path known; see the menu row */
-        ss->ch1.bw_limit = false;
-        break;
-    case 3: /* CH2 Coupling -- the relay, DC <-> AC; two states, so dir is moot */
-        { char t[24]; channel_cycle_coupling(1, &ss->ch2, "CH2", t, sizeof(t)); }
-        break;
-    case 4: /* CH2 Probe */
-        ss->ch2.probe = (probe_t)((ss->ch2.probe + PROBE_COUNT + dir) % PROBE_COUNT);
-        break;
-    case 5: /* CH2 20M Limit -- no hardware path known; see the menu row */
-        ss->ch2.bw_limit = false;
-        break;
-    case 6: /* Trigger Mode */
-        ss->trigger.mode = (trigger_mode_t)((ss->trigger.mode + TRIG_COUNT + dir) % TRIG_COUNT);
-        break;
-    case 7: /* Trigger Edge */
-        ss->trigger.edge = (trigger_edge_t)((ss->trigger.edge + TRIG_EDGE_COUNT + dir) % TRIG_EDGE_COUNT);
-        break;
-    case 8: /* Softkeys: Always / Auto-hide / Off (scope_layout.h) */
+    case SETTINGS_OSC_SOFTKEYS: /* Softkeys: Always / Auto-hide / Off (scope_layout.h) */
         scope_bars_mode_set((scope_bars_mode_t)((scope_bars_mode_get() + SCOPE_BARS_MODE_COUNT + dir)
                                                 % SCOPE_BARS_MODE_COUNT));
         break;
@@ -113,8 +88,6 @@ static void osc_settings_adjust(int dir)
 
 void input_handle_settings_ok(void)
 {
-    scope_state_t *ss = scope_state_get();
-
     if (settings_depth == 0) {
         switch (settings_selected) {
         case 0: /* Oscilloscope Settings -- enter sub-menu */
@@ -163,22 +136,8 @@ void input_handle_settings_ok(void)
             break;
         }
     } else if (settings_depth == 1) {
-        /* Oscilloscope settings sub-menu */
         switch (settings_sub_selected) {
-        /* Coupling through the relay, as on the CH1/CH2 buttons; the popup
-         * text is discarded here -- the menu redraw shows the label, which
-         * only changes when the relay did. */
-        case 0: { char t[24]; channel_cycle_coupling(0, &ss->ch1, "CH1", t, sizeof(t)); } break;
-        case 1: scope_cycle_probe(&ss->ch1); break;
-        /* 20M limit: refused. Its only consumer was an unobeyed USART bit,
-         * so it was label-only in every build (EXP-70 audit). */
-        case 2: ss->ch1.bw_limit = false; break;
-        case 3: { char t[24]; channel_cycle_coupling(1, &ss->ch2, "CH2", t, sizeof(t)); } break;
-        case 4: scope_cycle_probe(&ss->ch2); break;
-        case 5: ss->ch2.bw_limit = false; break;
-        case 6: scope_cycle_trigger_mode(ss); break;
-        case 7: scope_cycle_trigger_edge(ss); break;
-        case 8: osc_settings_adjust(1); break;
+        case SETTINGS_OSC_SOFTKEYS: osc_settings_adjust(1); break;
         default: break;
         }
     } else if (settings_depth == 2) {
@@ -258,6 +217,15 @@ static void trig_position_move(int dir, char *pb, size_t n)
     scope_trig_x_set(trig_pos_step(scope_trig_x(), dir, fpga_acq_pos_supported()));
     trig_pos_label(scope_trig_x(), scope_timebase_seconds_per_sample(scope_state_get()->timebase_idx),
                    pb, (uint32_t)n);
+}
+
+static void channel_position_move(int dir, char *pb, size_t n)
+{
+    scope_state_t *ss = scope_state_get();
+    channel_state_t *ch = (active_channel == 0) ? &ss->ch1 : &ss->ch2;
+    scope_adjust_position(ch, dir, (int16_t)(SCOPE_PLOT_TOP + SCOPE_PLOT_H / 2),
+                          SCOPE_PLOT_TOP, (int16_t)SCOPE_PLOT_BOT);
+    snprintf(pb, n, "CH%d pos %+d", active_channel + 1, ch->position);
 }
 
 /* CH1/CH2: DC <-> AC on the real relay. The label changes only if the relay
@@ -404,7 +372,7 @@ void scope_key_arrows(void)
         scope_show_popup("Cursors off: V/div");
         return;
     }
-    /* V/div -> Trig level (UP/DN) -> Position (LT/RT) -> Mask tolerance
+    /* V/div -> Trig level (UP/DN) -> Position (UP/DN, LT/RT) -> Mask tolerance
      * (only while a mask exists). The level has had a control since
      * 2026-09-22; before that reg 0x08 had none. */
     if (mask_focus_active()) {
@@ -416,7 +384,7 @@ void scope_key_arrows(void)
     } else if (scope_trig_level_focus) {
         scope_trig_level_focus = false;
         scope_hpos_focus = true;
-        scope_show_popup("LT/RT: Position");
+        scope_show_popup("UP/DN: Pos  LT/RT: Time");
     } else if (scope_mask_state() != MASK_PF_EMPTY) {
         scope_hpos_focus = false;
         scope_mask_focus = true;
@@ -530,14 +498,46 @@ static void trig_source_follow_channels(void)
     else if (!src2 && !ss->ch1.enabled && ss->ch2.enabled) (void)trig_source_to(1);
 }
 
+/* Format the level in force using the factory zero calibration and the actual
+ * trigger source's calibrated scale. The probe factor is applied by scope_cal. */
+void scope_key_trig_level_format(char *out, size_t n)
+{
+    if (out == NULL || n == 0u) return;
+
+    const scope_state_t *ss = scope_state_get();
+    const uint8_t src = fpga_acq_trig_source_get() ? 1u : 0u;
+    const uint8_t channel = (uint8_t)(src + 1u);
+    const uint8_t range = src ? ss->ch2.vdiv_idx : ss->ch1.vdiv_idx;
+    const coupling_t coupling = src ? ss->ch2.coupling : ss->ch1.coupling;
+    const uint8_t channels_on = (uint8_t)((ss->ch1.enabled ? 1u : 0u) |
+                                          (ss->ch2.enabled ? 2u : 0u));
+    const uint16_t dac = src ? scope_trigger_ch2_read() : scope_trigger_dac_read();
+    float zero_q4;
+
+    /* GND has no known hardware path. AC uses the same factory zero as DC. */
+    if (coupling == COUPLING_GND ||
+        !scope_factory_cal_zero_q4(scope_factory_cal_page(), channel,
+                                   fpga_acq_rate_idx_get(), channels_on,
+                                   range, dac, &zero_q4)) {
+        snprintf(out, n, "--");
+        return;
+    }
+
+    trig_level_format(out, n, fpga_acq_trig_q4_get(), true, zero_q4,
+                      scope_cal_volts_per_count(channel, range));
+}
+
 /* The level the firmware recorded as written, not a recomputation: report the
  * wire, not the setter's intent. NULL = the write failed. */
 static void trig_level_text(const char *what, char *pb, size_t n)
 {
-    const unsigned q = (unsigned)fpga_acq_trig_q4_get();
-    if (what == NULL)  snprintf(pb, n, "Trig level NOT SET");
-    else if (q & 15u)  snprintf(pb, n, "%s%u.%02u", what, q >> 4, (q & 15u) * 100u / 16u);
-    else               snprintf(pb, n, "%s%u", what, q >> 4);
+    if (what == NULL) {
+        snprintf(pb, n, "Trig level NOT SET");
+    } else {
+        char value[16];
+        scope_key_trig_level_format(value, sizeof value);
+        snprintf(pb, n, "%s%s", what, value);
+    }
 }
 
 /* UP/DOWN on the level: one ADC code a press (an eighth while averaging),
@@ -670,12 +670,10 @@ static void input_power_off(void) __attribute__((noreturn));
 static void input_power_off(void)
 {
     const theme_t *th = theme_get();
-    const uint16_t bg = 0x0010;     /* the POWER countdown's background */
+    ui_popup_line_t line = { "Goodbye!", &font_large, th->success };
 
     ui_modal_active = true;
-    lcd_fill_rect(60, 80, 200, 80, bg);
-    font_draw_string_center(160, 110, "Goodbye!",
-                            th->success, bg, &font_large);
+    ui_popup_draw(&line, 1, 200, 80);
     vTaskDelay(pdMS_TO_TICKS(500));
 
     /* Last chance to persist: an orderly power-off is the one place we
@@ -712,14 +710,14 @@ static void auto_off_hand_back(QueueHandle_t dq)
 static void auto_off_draw(uint32_t secs)
 {
     const theme_t *th = theme_get();
-    const uint16_t bg = 0x0010;     /* the POWER countdown's background */
     char num[8];
     snprintf(num, sizeof(num), "%lu", (unsigned long)secs);
-    lcd_fill_rect(60, 80, 200, 80, bg);
-    font_draw_string_center(160, 86, "Auto power-off", th->warning, bg, &font_medium);
-    font_draw_string_center(160, 108, num, th->text_primary, bg, &font_large);
-    font_draw_string_center(160, 142, "Press any key to stay on",
-                            th->text_secondary, bg, &font_small);
+    ui_popup_line_t lines[] = {
+        { "Auto power-off", &font_medium, th->warning },
+        { num, &font_large, th->text_primary },
+        { "Press any key to stay on", &font_small, th->text_secondary },
+    };
+    ui_popup_draw(lines, 3, 200, 80);
 }
 
 bool input_auto_off_activity(QueueHandle_t dq)
@@ -767,11 +765,11 @@ void input_auto_off_service(QueueHandle_t dq)
  * Main button dispatcher
  * ═══════════════════════════════════════════════════════════════════ */
 
-uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
+static uint8_t input_handle_button_impl(button_id_t button, QueueHandle_t dq, bool hold)
 {
     scope_state_t *ss = scope_state_get();
     uint8_t cmd = DCMD_REDRAW_ALL;
-    char pb[24];
+    char pb[32];
 
     /* Softkeys (docs/specs/platform/softkey-ui.md): in the meter, the four
      * buttons under the screen do what the bar above them says. Caught here,
@@ -821,28 +819,39 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
 
     case BTN_MENU:
         meter_autoselect_cancel();
-        if (current_mode == MODE_SETTINGS && settings_depth > 0) {
+        if (!hold && current_mode == MODE_SETTINGS && settings_depth > 0) {
             settings_depth = 0;
             settings_sub_selected = 0;
+        } else if (hold) {
+            if (current_mode != MODE_SETTINGS) {
+                if (current_mode == MODE_OSCILLOSCOPE)
+                    scope_menu_reset();         /* come back to the main bar */
+                scope_bars_hide();
+                current_mode = MODE_SETTINGS;
+                settings_selected = 0;
+                settings_depth = 0;
+                GPIOC->clr = (1U << 11);  /* PC11 LOW — meter disable */
+            } else {
+                settings_depth = 0;
+                settings_sub_selected = 0;
+            }
+        } else if (current_mode == MODE_SETTINGS) {
+            scope_bars_hide();
+            current_mode = MODE_OSCILLOSCOPE;
+            fpga_enter_scope_mode();
         } else {
             if (current_mode == MODE_OSCILLOSCOPE)
                 scope_menu_reset();         /* come back to the main bar */
             scope_bars_hide();
-            current_mode = (device_mode_t)((current_mode + 1) % MODE_COUNT);
-            if (current_mode == MODE_SETTINGS) {
-                settings_selected = 0;
-                settings_depth = 0;
-            }
+            current_mode = (device_mode_t)((current_mode + 1) % MODE_SETTINGS);
             /* Tell the FPGA which mode we're entering.
              * Each mode needs different FPGA commands and analog MUX config. */
             if (current_mode == MODE_MULTIMETER) {
                 fpga_request_meter_mode(meter_submode);   /* background: no frozen buttons */
             } else if (current_mode == MODE_SIGNAL_GEN) {
                 fpga_enter_siggen_mode();
-            } else if (current_mode == MODE_OSCILLOSCOPE) {
-                fpga_enter_scope_mode();
             } else {
-                GPIOC->clr = (1U << 11);  /* PC11 LOW — meter disable */
+                fpga_enter_scope_mode();
             }
         }
         /* Leaving a mode, or backing out of the settings menu, is a deliberate
@@ -1084,6 +1093,10 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
             trig_level_key(+1, pb, sizeof(pb));
             popup_and_redraw(dq, pb);
         }
+        else if (current_mode == MODE_OSCILLOSCOPE && scope_hpos_focus) {
+            channel_position_move(+1, pb, sizeof(pb));
+            popup_and_redraw(dq, pb);
+        }
         else if (current_mode == MODE_OSCILLOSCOPE) {
             channel_state_t *ch = (active_channel == 0) ? &ss->ch1 : &ss->ch2;
             scope_adjust_vdiv(ch, 1);
@@ -1094,12 +1107,10 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
              * it prints a confidently wrong VOLTAGE. */
             const bool vd_ok = fpga_apply_vdiv((uint8_t)(active_channel + 1),
                                                ch->vdiv_idx);
-            /* Same derived label the status bar shows — see scope_cal.h.
-             * Two different volts/div strings for one range would be worse
-             * than the wrong one we replaced. */
+            /* Calibrated label shared with the status bar and fixed trace. */
             char vd[12];
             scope_cal_range_label((uint8_t)(active_channel + 1),
-                                  ch->vdiv_idx, vd, sizeof(vd));
+                                      ch->vdiv_idx, vd, sizeof(vd));
             snprintf(pb, sizeof(pb), vd_ok ? "CH%d %s/div" : "CH%d %s NOT SET",
                      active_channel + 1, vd);
             popup_and_redraw(dq, pb);
@@ -1161,6 +1172,10 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
             trig_level_key(-1, pb, sizeof(pb));
             popup_and_redraw(dq, pb);
         }
+        else if (current_mode == MODE_OSCILLOSCOPE && scope_hpos_focus) {
+            channel_position_move(-1, pb, sizeof(pb));
+            popup_and_redraw(dq, pb);
+        }
         else if (current_mode == MODE_OSCILLOSCOPE) {
             channel_state_t *ch = (active_channel == 0) ? &ss->ch1 : &ss->ch2;
             scope_adjust_vdiv(ch, -1);
@@ -1171,12 +1186,10 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
              * it prints a confidently wrong VOLTAGE. */
             const bool vd_ok = fpga_apply_vdiv((uint8_t)(active_channel + 1),
                                                ch->vdiv_idx);
-            /* Same derived label the status bar shows — see scope_cal.h.
-             * Two different volts/div strings for one range would be worse
-             * than the wrong one we replaced. */
+            /* Calibrated label shared with the status bar and fixed trace. */
             char vd[12];
             scope_cal_range_label((uint8_t)(active_channel + 1),
-                                  ch->vdiv_idx, vd, sizeof(vd));
+                                      ch->vdiv_idx, vd, sizeof(vd));
             snprintf(pb, sizeof(pb), vd_ok ? "CH%d %s/div" : "CH%d %s NOT SET",
                      active_channel + 1, vd);
             popup_and_redraw(dq, pb);
@@ -1401,7 +1414,6 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
     case BTN_POWER:
         {
             const theme_t *th = theme_get();
-            uint16_t bg = 0x0010;  /* dark background */
 
             /* MENU + POWER → clean handoff to the factory IAP bootloader.
              * The FNIRSI bootloader at 0x08000000 checks the MENU key at
@@ -1433,11 +1445,11 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
              * frame that slipped past the modal claim heals within 1 s. */
             for (int countdown = 3; countdown > 0; countdown--) {
                 char digit[2] = { '0' + countdown, '\0' };
-                lcd_fill_rect(60, 80, 200, 80, bg);
-                font_draw_string_center(160, 88, "Hold to power off",
-                                        th->warning, bg, &font_medium);
-                font_draw_string_center(160, 115, digit,
-                                        th->text_primary, bg, &font_large);
+                ui_popup_line_t lines[] = {
+                    { "Hold to power off", &font_medium, th->warning },
+                    { digit, &font_large, th->text_primary },
+                };
+                ui_popup_draw(lines, 2, 200, 80);
 
                 /* Wait 1 second, polling button every 50ms */
                 for (int i = 0; i < 20; i++) {
@@ -1479,4 +1491,14 @@ uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
     }
 
     return cmd;
+}
+
+uint8_t input_handle_button(button_id_t button, QueueHandle_t dq)
+{
+    return input_handle_button_impl(button, dq, false);
+}
+
+uint8_t input_handle_button_hold(button_id_t button, QueueHandle_t dq)
+{
+    return input_handle_button_impl(button, dq, true);
 }

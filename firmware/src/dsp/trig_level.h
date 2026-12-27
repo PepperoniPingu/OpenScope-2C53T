@@ -13,6 +13,7 @@
 #define TRIG_LEVEL_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define TRIG_LEVEL_Q4_MIN  (1 * 16)
@@ -23,6 +24,10 @@ void    trig_level_split(int32_t q4, int16_t *rows, uint8_t *fine);
 /* The first whole code at or above it: where a sample without a fraction
  * counts as above the level. */
 uint8_t trig_level_code(int32_t q4);
+/* Format volts from a known absolute zero, or "--" without one.  zero_q4
+ * uses the same raw Q4 coordinate as q4; volts_per_count is at the probe tip. */
+void trig_level_format(char *out, size_t n, int32_t q4, bool have_zero,
+                       float zero_q4, float volts_per_count);
 /* One key press or repeat. Starts at one code, or at 1/8 code with `fine`, and
  * doubles every four events while the key is held, up to 8 codes. */
 typedef struct { uint32_t last_ms; int8_t dir; uint8_t n; } trig_level_run_t;

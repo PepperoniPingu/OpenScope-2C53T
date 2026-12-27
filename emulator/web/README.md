@@ -47,6 +47,7 @@ compares its pixels with the PC build's.
 make native
 build/shots out.ppm trigger             # press TRIGGER, save the screen
 build/shots out.ppm signal=3 menu 2000  # nothing connected, MENU, wait 2 s
+build/shots out.ppm menu_hold           # held MENU, opening Settings
 ```
 
 ## Languages

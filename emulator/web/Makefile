@@ -18,7 +18,7 @@ SIM_C = sim_main.c sim_rtos.c sim_lcd.c sim_text.c sim_hw.c
 
 # The release image's flags (guest-coldtrace in firmware/Makefile), plus
 # FPGA_METER_SUBMODES so every meter function can be looked at.
-DEFS  = -DFEATURE_FFT -DGUEST_BUILD -DFPGA_WARM_HANDOFF_TEST=1 -DFPGA_USART_SILENT_SCOPE=1 \
+DEFS  = -DEMULATOR_BUILD -DFEATURE_FFT -DGUEST_BUILD -DFPGA_WARM_HANDOFF_TEST=1 -DFPGA_USART_SILENT_SCOPE=1 \
         -DFPGA_CONFIG_B=1 -DFPGA_CONFIG_B_ARM=1 -DFPGA_METER_SUBMODES=1
 INC   = -Ishim -I. -I$(B) -I$(FW)/include -I$(SRC) \
         $(addprefix -I$(SRC)/,ui drivers dsp tasks util decode modules fonts)

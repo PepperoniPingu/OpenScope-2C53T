@@ -11,13 +11,13 @@ sim._sim_boot();
 sim._sim_step(2500);
 for (const k of keys) {
   if (k === 'menu_hold') {
-    if (!sim._sim_key_hold(names.indexOf('menu'))) throw new Error(`key '${k}' was not taken`);
-    sim._sim_step(150);
+    await sim._sim_key_hold(names.indexOf('menu'));
+    await sim._sim_step(150);
     continue;
   }
   if (!sim._sim_key(names.indexOf(k))) throw new Error(`key '${k}' was not taken`);
-  sim._sim_step(150);
+  await sim._sim_step(150);
 }
-sim._sim_step(2000);
+await sim._sim_step(2000);
 const p = sim._sim_frame();
 writeFileSync(out, sim.HEAPU8.slice(p, p + 320 * 240 * 4).filter((_, i) => i % 4 !== 3));
